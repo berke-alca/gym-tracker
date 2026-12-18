@@ -60,7 +60,7 @@ Alle Tabellen, Funktionen, Policies und Storage-Buckets liegen als SQL-Migration
 
 Für ein neues Supabase-Projekt gibt es zwei Wege:
 
-- **SQL-Editor:** Im Dashboard *SQL Editor* öffnen und die vier Dateien **in dieser Reihenfolge** ausführen.
+- **SQL-Editor:** Im Dashboard *SQL Editor* öffnen und alle Dateien **in dieser Reihenfolge** ausführen.
 - **Supabase CLI:**
   ```bash
   npx supabase login
@@ -113,7 +113,7 @@ Unter *Authentication → Sign In / Providers → Email*: „Confirm email“ ka
 
 **Offline-Training ohne Datenverlust.** Ein laufendes Training liegt in `localStorage` und übersteht Reload, Absturz und Funkloch. Alle IDs (Session, Übungen, Sätze) erzeugt der Client. Beim Beenden landet das Training in einer Outbox in IndexedDB und wird über die RPC `save_workout` gesendet. Die Funktion ist **idempotent** (`ON CONFLICT (id) DO NOTHING`): Wird dasselbe Training durch Retry oder zwei Tabs doppelt gesendet, entsteht kein Duplikat. Die Outbox versucht es automatisch erneut bei „online“, beim Zurückkehren in die App und alle 30 Sekunden. Pläne, Übungen und letzte Werte werden gecacht, damit man auch offline ein Training starten kann.
 
-**Rekorde in SQL.** `save_workout` prüft beim Speichern vier Rekordarten pro Übung: Höchstgewicht, meiste Wiederholungen, geschätztes 1RM (Epley, nur bis 12 Wdh.) und bestes Satzvolumen. Jede Verbesserung wird als eigene Zeile gespeichert (Historie); die View `current_records` liefert den aktuellen Bestwert. Neue Rekorde gibt die Funktion direkt zurück und die App zeigt sie als Toast.
+**Rekorde in SQL.** `save_workout` prüft beim Speichern vier Rekordarten pro Übung: Höchstgewicht, meiste Wiederholungen, geschätztes 1RM (Epley, nur bis 12 Wdh.) und bestes Satzvolumen. Jede Verbesserung wird als eigene Zeile gespeichert (Historie); die View `current_records` liefert den aktuellen Bestwert. Neue Rekorde gibt die Funktion direkt zurück und die App zeigt pro Übung die wichtigste als Toast. Das Satzvolumen wird nur intern erfasst und in der App nicht angezeigt.
 
 **Private Fotos.** Fortschrittsfotos liegen im privaten Bucket `progress-photos` unter `<user-id>/…`. Storage-Policies erlauben Zugriff nur, wenn der erste Ordner der eigenen User-ID entspricht. Angezeigt wird über kurzlebige Signed URLs.
 
