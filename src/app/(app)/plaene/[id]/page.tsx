@@ -46,7 +46,7 @@ export default function PlanDetailPage() {
     try {
       await api.deletePlan(plan.id);
       toast.success("Plan gelöscht");
-      router.replace("/plaene");
+      router.replace("/");
     } catch (e) {
       toast.error("Löschen fehlgeschlagen", errorMessage(e));
     }
@@ -72,7 +72,7 @@ export default function PlanDetailPage() {
           </span>
         }
         subtitle={plan.description ?? undefined}
-        back="/plaene"
+        back="/"
         action={
           <>
             <Link href={`/plaene/${plan.id}/bearbeiten`}>

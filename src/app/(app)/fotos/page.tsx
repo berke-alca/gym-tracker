@@ -64,6 +64,7 @@ export default function PhotosPage() {
   return (
     <div>
       <PageHeader
+        back="/profil"
         title="Fortschrittsbilder"
         subtitle={
           <span className="inline-flex items-center gap-1">

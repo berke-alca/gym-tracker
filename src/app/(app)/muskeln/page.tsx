@@ -45,7 +45,7 @@ export default function MusclesPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Muskelgruppen" subtitle="Was du trainierst – und was zu kurz kommt" />
+      <PageHeader title="Muskelgruppen" subtitle="Was du trainierst – und was zu kurz kommt" back="/statistiken" />
       <Segmented
         value={period}
         onChange={setPeriod}

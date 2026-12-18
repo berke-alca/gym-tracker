@@ -93,7 +93,7 @@ export default function StatsPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Statistiken" subtitle="Fortschritt & Trainingsdaten" />
+      <PageHeader title="Statistik" back="/profil" action={<Link href="/muskeln" className="text-[15px] font-semibold text-accent">Muskeln</Link>} />
       <Segmented
         value={period}
         onChange={setPeriod}

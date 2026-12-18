@@ -3,9 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSyncExternalStore, type ReactNode } from "react";
-import { CalendarDays, Dumbbell, Home, LayoutGrid, NotebookPen, Play } from "lucide-react";
 import { cn, fmtClock } from "@/lib/utils";
-import { NAV_ACCOUNT, NAV_MAIN, NAV_PROGRESS, isActive, type NavItem } from "./nav-items";
+import { NAV, isNavActive } from "./nav-items";
 import { SyncIndicator } from "./sync-indicator";
 import { activeWorkoutSnapshot, subscribeActiveWorkout } from "@/lib/workout/storage";
 import { elapsedSeconds, type ActiveWorkout } from "@/lib/workout/active";
@@ -14,94 +13,49 @@ import { Logo } from "./logo";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { PageLoader } from "@/components/ui/feedback";
 
-function SidebarLink({ item, pathname }: { item: NavItem; pathname: string }) {
-  const active = isActive(pathname, item.href);
-  const Icon = item.icon;
-  return (
-    <Link
-      href={item.href}
-      className={cn(
-        "group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
-        active ? "bg-surface-2 text-fg" : "text-muted hover:bg-surface-2/60 hover:text-fg",
-      )}
-    >
-      <Icon className={cn("h-[18px] w-[18px]", active ? "text-accent" : "text-subtle group-hover:text-muted")} />
-      {item.label}
-    </Link>
-  );
-}
-
 function Sidebar({ pathname }: { pathname: string }) {
   return (
     <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-line/70 bg-[#0e0e11] px-4 py-6 md:flex">
       <Link href="/" className="mb-8 flex items-center gap-2.5 px-2">
         <Logo />
       </Link>
-      <Link
-        href="/training"
-        className="mb-6 flex items-center justify-center gap-2 rounded-2xl bg-accent py-3 text-sm font-bold text-accent-fg shadow-glow transition active:scale-[0.98]"
-      >
-        <Play className="h-4 w-4 fill-current" /> Training starten
-      </Link>
-      <nav className="flex-1 space-y-6 overflow-y-auto">
-        <div className="space-y-1">
-          {NAV_MAIN.map((i) => (
-            <SidebarLink key={i.href} item={i} pathname={pathname} />
-          ))}
-        </div>
-        <div>
-          <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-subtle">Fortschritt</p>
-          <div className="space-y-1">
-            {NAV_PROGRESS.map((i) => (
-              <SidebarLink key={i.href} item={i} pathname={pathname} />
-            ))}
-          </div>
-        </div>
+      <nav className="flex-1 space-y-1">
+        {NAV.map((item) => {
+          const active = isNavActive(pathname, item);
+          const Icon = item.icon;
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={cn(
+                "flex items-center gap-3 rounded-2xl px-4 py-3 text-base font-semibold transition-colors",
+                active ? "bg-surface-2 text-fg" : "text-muted hover:bg-surface-2/60 hover:text-fg",
+              )}
+            >
+              <Icon className={cn("h-5 w-5", active ? "text-accent" : "text-subtle")} />
+              {item.label}
+            </Link>
+          );
+        })}
       </nav>
-      <div className="space-y-2 border-t border-line/70 pt-4">
-        <SyncIndicator />
-        {NAV_ACCOUNT.map((i) => (
-          <SidebarLink key={i.href} item={i} pathname={pathname} />
-        ))}
-      </div>
+      <SyncIndicator />
     </aside>
   );
 }
 
-const BOTTOM: { href: string; label: string; icon: typeof Home; match?: string[] }[] = [
-  { href: "/", label: "Start", icon: Home },
-  { href: "/kalender", label: "Kalender", icon: CalendarDays },
-  { href: "/training", label: "Training", icon: Dumbbell },
-  { href: "/gewichte", label: "Gewichte", icon: NotebookPen },
-  { href: "/mehr", label: "Mehr", icon: LayoutGrid, match: ["/mehr", "/verlauf", "/plaene", "/uebungen", ...NAV_PROGRESS.map((n) => n.href), "/profil"] },
-];
-
 function BottomNav({ pathname }: { pathname: string }) {
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-line/70 bg-[#0e0e11]/90 backdrop-blur-xl md:hidden pb-safe">
-      <div className="mx-auto grid max-w-md grid-cols-5 px-2 pt-1.5">
-        {BOTTOM.map((item) => {
-          const active = (item.match ?? [item.href]).some((h) => isActive(pathname, h));
+    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-line/70 bg-[#0e0e11]/95 backdrop-blur-xl md:hidden pb-safe">
+      <div className="mx-auto grid max-w-md grid-cols-4 px-2 pt-1.5">
+        {NAV.map((item) => {
+          const active = isNavActive(pathname, item);
           const Icon = item.icon;
-          if (item.href === "/training") {
-            return (
-              <Link key={item.href} href={item.href} className="flex flex-col items-center" aria-label="Training">
-                <span
-                  className={cn(
-                    "-mt-5 grid h-14 w-14 place-items-center rounded-2xl bg-accent text-accent-fg shadow-glow transition active:scale-95",
-                    active && "ring-4 ring-accent/20",
-                  )}
-                >
-                  <Icon className="h-6 w-6" />
-                </span>
-                <span className={cn("mt-1 text-[11px] font-medium", active ? "text-fg" : "text-subtle")}>{item.label}</span>
-              </Link>
-            );
-          }
           return (
-            <Link key={item.href} href={item.href} className="flex flex-col items-center gap-1 py-1.5">
-              <Icon className={cn("h-[22px] w-[22px] transition-colors", active ? "text-accent" : "text-subtle")} />
-              <span className={cn("text-[11px] font-medium", active ? "text-fg" : "text-subtle")}>{item.label}</span>
+            <Link key={item.href} href={item.href} className="flex flex-col items-center gap-1 py-2" aria-current={active ? "page" : undefined}>
+              <span className={cn("grid h-8 w-14 place-items-center rounded-full transition-colors", active && "bg-accent/15")}>
+                <Icon className={cn("h-6 w-6", active ? "text-accent" : "text-subtle")} />
+              </span>
+              <span className={cn("text-xs font-semibold", active ? "text-fg" : "text-subtle")}>{item.label}</span>
             </Link>
           );
         })}

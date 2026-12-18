@@ -2,13 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { KeyRound, LogOut, Save, Trash2, User } from "lucide-react";
+import Link from "next/link";
+import { BarChart3, Camera, KeyRound, LogOut, Save, Scale, Target, Trash2 } from "lucide-react";
 import * as api from "@/lib/api";
 import { getSupabase } from "@/lib/supabase/client";
 import { useAsync } from "@/lib/hooks/use-async";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useSync } from "@/components/providers/sync-provider";
-import { PageHeader } from "@/components/ui/page-header";
+import { SyncIndicator } from "@/components/layout/sync-indicator";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
@@ -16,7 +17,7 @@ import { Sheet } from "@/components/ui/sheet";
 import { ErrorState, PageLoader } from "@/components/ui/feedback";
 import { useConfirm } from "@/components/ui/confirm";
 import { useToast } from "@/components/ui/toast";
-import { errorMessage, parseDecimal, todayISO } from "@/lib/utils";
+import { errorMessage, fmtNum, parseDecimal, todayISO } from "@/lib/utils";
 
 export default function ProfilePage() {
   const router = useRouter();
@@ -25,6 +26,8 @@ export default function ProfilePage() {
   const toast = useToast();
   const confirm = useConfirm();
   const { data, error, reload } = useAsync(api.getProfile, []);
+  const weights = useAsync(() => api.listWeights().catch(() => []), []);
+  const latestWeight = weights.data?.length ? Number(weights.data[weights.data.length - 1].weight) : null;
   const [form, setForm] = useState({ display_name: "", height_cm: "", birth_date: "", gender: "", weekly_workout_goal: "3", default_rest_seconds: "90" });
   const [saving, setSaving] = useState(false);
   const [pwOpen, setPwOpen] = useState(false);
@@ -88,12 +91,33 @@ export default function ProfilePage() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-5">
-      <PageHeader title="Profil" subtitle={user?.email} />
+      <header>
+        <h1 className="text-3xl font-bold tracking-tight">{data?.display_name || "Profil"}</h1>
+        <p className="mt-1 text-[15px] text-muted">{user?.email}</p>
+      </header>
+
+      {/* Alles rund um den Fortschritt – sichtbar statt versteckt */}
+      <div className="grid grid-cols-2 gap-3">
+        {[
+          { href: "/koerper", icon: Scale, title: "Körpergewicht", text: latestWeight ? `${fmtNum(latestWeight, 1)} kg` : "Eintragen" },
+          { href: "/fotos", icon: Camera, title: "Fotos", text: "Vorher / Nachher" },
+          { href: "/statistiken", icon: BarChart3, title: "Statistik", text: "Kraft & Häufigkeit" },
+          { href: "/ziele", icon: Target, title: "Ziele & Rekorde", text: "Deine Bestwerte" },
+        ].map((t) => (
+          <Link key={t.href} href={t.href} className="rounded-[var(--radius-card)] border border-line/70 bg-surface p-4 transition hover:bg-surface-2 active:scale-[0.98]">
+            <t.icon className="h-6 w-6 text-accent" />
+            <p className="mt-3 text-lg font-semibold">{t.title}</p>
+            <p className="truncate text-sm text-muted">{t.text}</p>
+          </Link>
+        ))}
+      </div>
+
+      <SyncIndicator />
       {error && <ErrorState message={error} onRetry={reload} />}
       {!data && !error && <PageLoader rows={3} />}
       {data && (
         <Card>
-          <CardHeader title="Persönliche Daten" icon={<User className="h-4 w-4" />} />
+          <CardHeader title="Einstellungen" />
           <form onSubmit={save} className="space-y-4 p-5">
             <Input label="Name" maxLength={60} value={form.display_name} onChange={(e) => setForm({ ...form, display_name: e.target.value })} />
             <div className="grid grid-cols-2 gap-3">

@@ -18,16 +18,16 @@ export default function NewPlanPage() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <PageHeader title="Neuer Trainingsplan" back="/plaene" />
+      <PageHeader title="Neues Training anlegen" subtitle="Name geben, Übungen hinzufügen, speichern – fertig." back="/" />
       {error && <ErrorState message={error} onRetry={reload} />}
       {!data && !error && <PageLoader rows={3} />}
       {data && (
         <PlanEditor
           exercises={data.exercises}
           defaultRest={data.profile.default_rest_seconds}
-          onSaved={(id) => {
-            toast.success("Plan erstellt");
-            router.replace(`/plaene/${id}`);
+          onSaved={() => {
+            toast.success("Training angelegt", "Tippe es an, um loszulegen.");
+            router.replace("/");
           }}
         />
       )}

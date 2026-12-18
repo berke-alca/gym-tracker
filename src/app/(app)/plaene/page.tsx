@@ -29,6 +29,7 @@ export default function PlansPage() {
   return (
     <div>
       <PageHeader
+        back="/"
         title="Trainingspläne"
         subtitle={data ? `${data.length} ${data.length === 1 ? "Plan" : "Pläne"}` : undefined}
         action={

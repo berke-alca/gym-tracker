@@ -56,6 +56,7 @@ Alle Tabellen, Funktionen, Policies und Storage-Buckets liegen als SQL-Migration
 4. `…_seed_exercises.sql` – 67 Standardübungen (deutsch)
 5. `…_exercise_notes.sql` – „Mein Gewicht“ und Maschinen-Notiz pro Übung
 6. `…_strength_log.sql` – Kraft-Tagebuch: eigene Einträge pro Übung und Tag
+7. `…_weekly_schedule.sql` – feste Trainingstage pro Wochentag
 
 **Für das Projekt „gym-tracker“ sind alle Migrationen bereits angewendet.**
 
@@ -107,6 +108,10 @@ Unter *Authentication → Sign In / Providers → Email*: „Confirm email“ ka
 ---
 
 ## 6. Architektur-Entscheidungen
+
+**Vier Bereiche, nichts versteckt.** Die App hat genau vier Tabs: *Training* (Startseite: anlegen, starten, fortsetzen, letzte Trainings), *Gewichte* (Kraft-Tagebuch pro Maschine), *Kalender* (feste Trainingstage, Tag antippen → starten/nachtragen/ändern) und *Profil* (Körpergewicht, Fotos, Statistik, Ziele, Einstellungen). Es gibt kein „Mehr“-Menü.
+
+**Feste Trainingstage.** `weekly_schedule` speichert pro Wochentag einen Plan oder Ruhetag. Der Kalender blendet das für heute und kommende Tage ein; einzelne Einträge in `calendar_events` gehen für ihr Datum vor (`src/lib/schedule.ts`).
 
 **Client-Rendering + RLS statt API-Schicht.** Alle Seiten im geschützten Bereich sind Client-Komponenten, die direkt mit Supabase sprechen (`src/lib/api.ts`). Sicherheit entsteht nicht im Frontend, sondern in der Datenbank: Jede Tabelle hat RLS-Policies auf `auth.uid()`. Das hält die App einfach, schnell und offline-fähig. `src/proxy.ts` (Nachfolger der Middleware in Next.js 16) erneuert nur die Session und leitet nicht angemeldete Nutzer zum Login.
 

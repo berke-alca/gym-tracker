@@ -459,17 +459,6 @@ export async function listCurrentRecords(): Promise<CurrentRecord[]> {
   return check(await sb().from("current_records").select("*").in("record_type", VISIBLE_RECORD_TYPES).order("achieved_at", { ascending: false }));
 }
 
-export async function listRecentRecords(limit = 10): Promise<(PersonalRecord & { exercise: Pick<Exercise, "name"> | null })[]> {
-  return check(
-    await sb()
-      .from("personal_records")
-      .select("*, exercise:exercises(name)")
-      .not("previous_value", "is", null)
-      .in("record_type", VISIBLE_RECORD_TYPES)
-      .order("achieved_at", { ascending: false })
-      .limit(limit),
-  ) as never;
-}
 
 // ---------------------------------------------------------------------
 // Körpergewicht & Maße
@@ -519,17 +508,27 @@ export async function listCalendarEvents(fromDate: string, toDate: string): Prom
   ) as never;
 }
 
-export async function nextPlannedEvent(fromDate: string): Promise<(CalendarEvent & { plan: Pick<Plan, "id" | "name" | "color"> | null }) | null> {
-  const rows = check(
+
+// Feste Trainingstage (0 = Montag … 6 = Sonntag)
+export type ScheduleDay = { weekday: number; type: "training" | "ruhetag"; planId: string | null };
+
+export async function getWeeklySchedule(): Promise<ScheduleDay[]> {
+  const rows = check(await sb().from("weekly_schedule").select("weekday, type, plan_id").order("weekday"));
+  return rows.map((r) => ({ weekday: r.weekday, type: r.type as ScheduleDay["type"], planId: r.plan_id }));
+}
+
+/** Setzt einen Wochentag; null entfernt ihn (= frei). */
+export async function setScheduleDay(weekday: number, value: { type: "training" | "ruhetag"; planId: string | null } | null): Promise<void> {
+  const uid = await getUserId();
+  if (!value) {
+    check(await sb().from("weekly_schedule").delete().eq("weekday", weekday));
+    return;
+  }
+  check(
     await sb()
-      .from("calendar_events")
-      .select("*, plan:training_plans(id, name, color)")
-      .eq("type", "training")
-      .gte("date", fromDate)
-      .order("date")
-      .limit(1),
-  ) as never as (CalendarEvent & { plan: Pick<Plan, "id" | "name" | "color"> | null })[];
-  return rows[0] ?? null;
+      .from("weekly_schedule")
+      .upsert({ user_id: uid, weekday, type: value.type, plan_id: value.type === "training" ? value.planId : null }, { onConflict: "user_id,weekday" }),
+  );
 }
 
 export async function saveCalendarEvent(ev: TablesInsert<"calendar_events">, id?: string): Promise<void> {
@@ -543,23 +542,6 @@ export async function deleteCalendarEvent(id: string): Promise<void> {
 }
 
 /** Wiederkehrende Planung: Plan an bestimmten Wochentagen für n Wochen eintragen. */
-export async function scheduleRecurring(opts: { planId: string; weekdays: number[]; startDate: string; weeks: number }): Promise<number> {
-  const uid = await getUserId();
-  const [y, m, d] = opts.startDate.split("-").map(Number);
-  const start = new Date(y, m - 1, d);
-  const rows: TablesInsert<"calendar_events">[] = [];
-  for (let i = 0; i < opts.weeks * 7; i++) {
-    const day = new Date(start);
-    day.setDate(start.getDate() + i);
-    const wd = (day.getDay() + 6) % 7;
-    if (opts.weekdays.includes(wd)) {
-      const iso = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
-      rows.push({ user_id: uid, date: iso, type: "training", plan_id: opts.planId });
-    }
-  }
-  if (rows.length) check(await sb().from("calendar_events").insert(rows));
-  return rows.length;
-}
 
 // ---------------------------------------------------------------------
 // Ziele

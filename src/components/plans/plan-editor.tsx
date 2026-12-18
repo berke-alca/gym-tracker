@@ -102,7 +102,7 @@ export function PlanEditor({ initial, exercises: allExercises, defaultRest, onSa
   }
 
   async function save() {
-    if (!name.trim()) return setError("Bitte gib dem Plan einen Namen.");
+    if (!name.trim()) return setError("Bitte gib dem Training einen Namen.");
     for (const r of rows) {
       if (r.target_sets < 1 || r.target_sets > 20) return setError(`${r.exercise.name}: Sätze müssen zwischen 1 und 20 liegen.`);
       if (r.target_reps < 1 || r.target_reps > 100) return setError(`${r.exercise.name}: Wiederholungen müssen zwischen 1 und 100 liegen.`);
@@ -147,8 +147,7 @@ export function PlanEditor({ initial, exercises: allExercises, defaultRest, onSa
       )}
 
       <Card className="space-y-4 p-5">
-        <Input label="Name" required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} placeholder="z. B. Push Day" />
-        <Textarea label="Beschreibung" maxLength={1000} value={description} onChange={(e) => setDescription(e.target.value)} className="min-h-16" placeholder="Optional" />
+        <Input label="Name" required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} placeholder="z. B. Push, Beine, Oberkörper" />
         <Field label="Farbe">
           <div className="flex flex-wrap gap-2">
             {PLAN_COLOR_KEYS.map((c) => (
@@ -164,6 +163,10 @@ export function PlanEditor({ initial, exercises: allExercises, defaultRest, onSa
             ))}
           </div>
         </Field>
+        <details className="group rounded-2xl bg-surface-2/60 px-4 py-3">
+          <summary className="cursor-pointer list-none text-[15px] font-medium text-muted group-open:mb-3">Beschreibung & Muskelgruppen (optional)</summary>
+          <div className="space-y-4">
+        <Textarea label="Beschreibung" maxLength={1000} value={description} onChange={(e) => setDescription(e.target.value)} className="min-h-16" placeholder="Optional" />
         <Field label="Muskelgruppen" hint={musclesTouched ? undefined : "Werden automatisch aus den Übungen abgeleitet – tippe, um selbst zu wählen."}>
           <MusclePicker
             value={shownMuscles}
@@ -173,6 +176,8 @@ export function PlanEditor({ initial, exercises: allExercises, defaultRest, onSa
             }}
           />
         </Field>
+          </div>
+        </details>
       </Card>
 
       <div className="flex items-center justify-between">
@@ -233,7 +238,7 @@ export function PlanEditor({ initial, exercises: allExercises, defaultRest, onSa
       {error && <p className="rounded-xl bg-red-500/10 px-3 py-2 text-sm text-red-300">{error}</p>}
       <div className="sticky bottom-[calc(var(--safe-bottom)+5.5rem)] z-20 md:bottom-4">
         <Button size="lg" className="w-full" onClick={save} loading={saving}>
-          Plan speichern
+          Training speichern
         </Button>
       </div>
 

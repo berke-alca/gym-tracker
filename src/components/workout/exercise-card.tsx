@@ -1,7 +1,8 @@
 "use client";
 
 import { memo, useState } from "react";
-import { ArrowDown, ArrowUp, Check, History, MoreHorizontal, Pencil, Plus, Settings2, StickyNote, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, History, MoreHorizontal, Pencil, Plus, Settings2, StickyNote, Trash2, TrendingUp, X } from "lucide-react";
+import { topSet } from "@/lib/workout/calc";
 import { MachineNoteSheet, machineSummary } from "@/components/exercises/machine-note-sheet";
 import type { ActiveExercise, WorkoutAction } from "@/lib/workout/active";
 import { suggestedValues } from "@/lib/workout/active";
@@ -43,7 +44,10 @@ export const ExerciseCard = memo(function ExerciseCard({ ex, index, count, dispa
   const machine = machineSummary({ weight: ex.myWeight ?? null, note: ex.machineNote ?? null });
   const done = ex.sets.filter((s) => s.completed).length;
   const last = ex.lastSets;
-  const lastTop = last.length ? last.reduce((a, b) => (b.weight > a.weight || (b.weight === a.weight && b.reps > a.reps) ? b : a)) : null;
+  const lastTop = topSet(last);
+  const todayTop = topSet(ex.sets.filter((s) => s.completed && !s.isWarmup && s.weight !== null && s.reps !== null).map((s) => ({ weight: s.weight!, reps: s.reps! })));
+  const todayDelta = todayTop && lastTop ? Math.round((todayTop.weight - lastTop.weight) * 100) / 100 : null;
+
 
   return (
     <section className={cn("rounded-[var(--radius-card)] border bg-surface shadow-card transition", ex.completed ? "border-accent/30" : "border-line/70")}>
@@ -110,6 +114,20 @@ export const ExerciseCard = memo(function ExerciseCard({ ex, index, count, dispa
             <span>Erstes Mal{ex.targetReps ? ` · Ziel ${ex.targetSets} × ${ex.targetReps}` : ""}</span>
           )}
         </p>
+        {todayTop && (
+          <p className="flex items-center gap-2 text-muted">
+            <TrendingUp className="h-4 w-4 shrink-0 text-accent" />
+            <span className="min-w-0 truncate">
+              Heute: <span className="font-semibold text-fg">{fmtNum(todayTop.weight, 2)} kg × {todayTop.reps}</span>
+              {todayDelta !== null && todayDelta !== 0 && (
+                <span className={cn("ml-1.5 font-semibold", todayDelta > 0 ? "text-accent" : "text-sky-300")}>
+                  {todayDelta > 0 ? "+" : ""}
+                  {fmtNum(todayDelta, 2)} kg
+                </span>
+              )}
+            </span>
+          </p>
+        )}
         {ex.exerciseId &&
           (machine ? (
             <button type="button" onClick={() => setMachineOpen(true)} className="flex w-full items-center gap-2 text-left text-muted hover:text-fg">

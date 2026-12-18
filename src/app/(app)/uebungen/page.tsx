@@ -41,6 +41,7 @@ export default function ExercisesPage() {
   return (
     <div>
       <PageHeader
+        back="/gewichte"
         title="Übungen"
         action={
           <Link href="/uebungen/neu">

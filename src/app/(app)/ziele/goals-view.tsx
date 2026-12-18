@@ -32,7 +32,7 @@ export function GoalsView() {
 
   return (
     <div>
-      <PageHeader title="Ziele & Rekorde" />
+      <PageHeader title="Ziele & Rekorde" back="/profil" />
       <Segmented
         className="mb-5"
         value={tab}
