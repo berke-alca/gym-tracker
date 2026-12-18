@@ -41,7 +41,7 @@ export const PLAN_TEMPLATES: PlanTemplate[] = [
     color: "orange",
     exercises: [
       { name: "Kniebeugen", sets: 4, reps: 6, rest: 180 },
-      { name: "Rumänisches Kreuzheben", sets: 3, reps: 10, rest: 120 },
+      { name: "Rumänisches Kreuzheben (RDL)", sets: 3, reps: 10, rest: 120 },
       { name: "Beinpresse", sets: 3, reps: 12, rest: 90 },
       { name: "Beinbeuger liegend", sets: 3, reps: 12, rest: 60 },
       { name: "Wadenheben stehend", sets: 4, reps: 15, rest: 60 },
