@@ -24,7 +24,9 @@ export function MachineNoteSheet({
   exerciseName,
   initial,
   onSaved,
+  noteOnly = false,
 }: {
+  noteOnly?: boolean;
   open: boolean;
   onClose: () => void;
   exerciseId: string;
@@ -39,7 +41,7 @@ export function MachineNoteSheet({
   const [error, setError] = useState<string | null>(null);
 
   async function save() {
-    const w = weight.trim() === "" ? null : parseDecimal(weight);
+    const w = noteOnly ? (initial?.weight ?? null) : weight.trim() === "" ? null : parseDecimal(weight);
     if (w !== null && (!Number.isFinite(w) || w < 0 || w > 2000)) return setError("Bitte ein Gewicht zwischen 0 und 2000 kg eingeben.");
     setSaving(true);
     setError(null);
@@ -68,6 +70,7 @@ export function MachineNoteSheet({
       }
     >
       <div className="space-y-4">
+        {!noteOnly && (
         <Input
           label="Mein Gewicht"
           inputMode="decimal"
@@ -75,9 +78,10 @@ export function MachineNoteSheet({
           value={weight}
           onChange={(e) => setWeight(e.target.value.replace(/[^\d.,]/g, ""))}
           placeholder="z. B. 60"
-          hint="Das Gewicht, das du hier aktuell sauber schaffst. Wird beim nächsten Training vorgeschlagen."
+          hint="Was du hier aktuell schaffst. Landet im Kraft-Tagebuch und wird im Training vorgeschlagen."
           className="text-lg font-semibold"
         />
+        )}
         <Input
           label="Maschine & Einstellung"
           maxLength={500}

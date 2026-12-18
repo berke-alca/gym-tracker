@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSyncExternalStore, type ReactNode } from "react";
-import { CalendarDays, ClipboardList, Dumbbell, Home, LayoutGrid, Play } from "lucide-react";
+import { CalendarDays, Dumbbell, Home, LayoutGrid, NotebookPen, Play } from "lucide-react";
 import { cn, fmtClock } from "@/lib/utils";
 import { NAV_ACCOUNT, NAV_MAIN, NAV_PROGRESS, isActive, type NavItem } from "./nav-items";
 import { SyncIndicator } from "./sync-indicator";
@@ -72,8 +72,8 @@ const BOTTOM: { href: string; label: string; icon: typeof Home; match?: string[]
   { href: "/", label: "Start", icon: Home },
   { href: "/kalender", label: "Kalender", icon: CalendarDays },
   { href: "/training", label: "Training", icon: Dumbbell },
-  { href: "/plaene", label: "Pläne", icon: ClipboardList, match: ["/plaene", "/uebungen"] },
-  { href: "/mehr", label: "Mehr", icon: LayoutGrid, match: ["/mehr", "/verlauf", ...NAV_PROGRESS.map((n) => n.href), "/profil"] },
+  { href: "/gewichte", label: "Gewichte", icon: NotebookPen },
+  { href: "/mehr", label: "Mehr", icon: LayoutGrid, match: ["/mehr", "/verlauf", "/plaene", "/uebungen", ...NAV_PROGRESS.map((n) => n.href), "/profil"] },
 ];
 
 function BottomNav({ pathname }: { pathname: string }) {

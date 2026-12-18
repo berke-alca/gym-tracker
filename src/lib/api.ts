@@ -9,6 +9,7 @@ import { getSupabase } from "@/lib/supabase/client";
 import type { Tables, TablesInsert, TablesUpdate, Json } from "@/lib/database.types";
 import { cacheGet, cacheSet } from "@/lib/offline/store";
 import { VISIBLE_RECORD_TYPES } from "@/lib/constants";
+import { toISODate } from "@/lib/utils";
 import type { LastPerformanceMap } from "@/lib/workout/active";
 import type { SaveResult } from "@/lib/offline/outbox";
 import type { WorkoutPayload } from "@/lib/workout/active";
@@ -36,7 +37,6 @@ export type Goal = Tables<"personal_goals">;
 export type CurrentRecord = Tables<"current_records">;
 export type PersonalRecord = Tables<"personal_records">;
 export type Photo = Tables<"progress_photos">;
-export type NutritionEntry = Tables<"nutrition_entries">;
 export type SetFact = Tables<"workout_set_facts">;
 
 const sb = () => getSupabase();
@@ -130,23 +130,101 @@ export async function getExerciseNote(exerciseId: string): Promise<{ weight: num
   return row ? { weight: row.working_weight === null ? null : Number(row.working_weight), note: row.note } : null;
 }
 
-/** Speichert "Mein Gewicht" + Notiz. Sind beide leer, wird der Eintrag gelöscht. */
+/**
+ * Speichert "Mein Gewicht" + Maschinen-Notiz. Ein geändertes Gewicht wird
+ * zusätzlich als heutiger Eintrag im Kraft-Tagebuch festgehalten.
+ * Sind beide Felder leer, wird die Notiz gelöscht.
+ */
 export async function saveExerciseNote(exerciseId: string, weight: number | null, note: string | null): Promise<void> {
   const uid = await getUserId();
   const clean = note?.trim() || null;
+  const before = await getExerciseNote(exerciseId);
+  if (weight !== null && weight !== before?.weight) {
+    check(
+      await sb()
+        .from("strength_log")
+        .upsert({ user_id: uid, exercise_id: exerciseId, date: toISODate(new Date()), weight }, { onConflict: "user_id,exercise_id,date" }),
+    );
+  }
   if (weight === null && !clean) {
     check(await sb().from("exercise_notes").delete().eq("exercise_id", exerciseId));
   } else {
     check(await sb().from("exercise_notes").upsert({ user_id: uid, exercise_id: exerciseId, working_weight: weight, note: clean }, { onConflict: "user_id,exercise_id" }));
   }
-  // Offline-Cache des Trainingsmodus aktuell halten
-  const cached = await cacheGet<TrainingBundle>("cache:bundle");
-  if (cached) {
-    const notes = { ...(cached.machineNotes ?? {}) };
-    if (weight === null && !clean) delete notes[exerciseId];
-    else notes[exerciseId] = { weight, note: clean };
-    await cacheSet("cache:bundle", { ...cached, machineNotes: notes });
+  await patchBundleNote(exerciseId, weight === null && !clean ? null : { weight, note: clean });
+}
+
+// ---------------------------------------------------------------------
+// Kraft-Tagebuch
+// ---------------------------------------------------------------------
+export type StrengthLog = Tables<"strength_log">;
+
+export async function listStrengthLogs(exerciseId?: string): Promise<StrengthLog[]> {
+  return fetchAll<StrengthLog>((from, to) => {
+    let q = sb().from("strength_log").select("*").order("date", { ascending: false }).range(from, to);
+    if (exerciseId) q = q.eq("exercise_id", exerciseId);
+    return q;
+  });
+}
+
+/** Alle Arbeitssätze einer Übung (für das Tagebuch). */
+export async function listSetFactsForExercise(exerciseId: string): Promise<SetFact[]> {
+  return fetchAll<SetFact>((from, to) =>
+    sb().from("workout_set_facts").select("*").eq("exercise_id", exerciseId).order("started_at", { ascending: false }).order("set_id").range(from, to),
+  );
+}
+
+export async function sessionNames(ids: string[]): Promise<Record<string, string>> {
+  if (ids.length === 0) return {};
+  const rows = check(await sb().from("workout_sessions").select("id, name").in("id", ids));
+  return Object.fromEntries(rows.map((r) => [r.id, r.name]));
+}
+
+/**
+ * Speichert einen Tagebucheintrag. Pro Übung und Tag gibt es höchstens einen
+ * manuellen Eintrag – erneutes Speichern am selben Tag ersetzt ihn.
+ * Der neueste manuelle Eintrag wird außerdem als „Mein Gewicht“ gemerkt
+ * (Startgewicht im Training).
+ */
+export async function saveStrengthLog(entry: { exerciseId: string; date: string; weight: number; reps: number | null; note: string | null }): Promise<void> {
+  const uid = await getUserId();
+  check(
+    await sb()
+      .from("strength_log")
+      .upsert(
+        { user_id: uid, exercise_id: entry.exerciseId, date: entry.date, weight: entry.weight, reps: entry.reps, note: entry.note?.trim() || null },
+        { onConflict: "user_id,exercise_id,date" },
+      ),
+  );
+  await syncWorkingWeight(entry.exerciseId);
+}
+
+export async function deleteStrengthLog(id: string, exerciseId: string): Promise<void> {
+  check(await sb().from("strength_log").delete().eq("id", id));
+  await syncWorkingWeight(exerciseId);
+}
+
+/** Setzt „Mein Gewicht“ auf den neuesten manuellen Eintrag (Maschinen-Notiz bleibt). */
+async function syncWorkingWeight(exerciseId: string): Promise<void> {
+  const uid = await getUserId();
+  const latest = check(await sb().from("strength_log").select("weight").eq("exercise_id", exerciseId).order("date", { ascending: false }).limit(1));
+  const weight = latest[0] ? Number(latest[0].weight) : null;
+  const existing = await getExerciseNote(exerciseId);
+  if (weight === null && !existing?.note) {
+    check(await sb().from("exercise_notes").delete().eq("exercise_id", exerciseId));
+  } else {
+    check(await sb().from("exercise_notes").upsert({ user_id: uid, exercise_id: exerciseId, working_weight: weight, note: existing?.note ?? null }, { onConflict: "user_id,exercise_id" }));
   }
+  await patchBundleNote(exerciseId, weight === null && !existing?.note ? null : { weight, note: existing?.note ?? null });
+}
+
+async function patchBundleNote(exerciseId: string, value: { weight: number | null; note: string | null } | null) {
+  const cached = await cacheGet<TrainingBundle>("cache:bundle");
+  if (!cached) return;
+  const notes = { ...(cached.machineNotes ?? {}) };
+  if (value) notes[exerciseId] = value;
+  else delete notes[exerciseId];
+  await cacheSet("cache:bundle", { ...cached, machineNotes: notes });
 }
 
 export async function uploadExerciseImage(file: File): Promise<string> {
@@ -529,22 +607,6 @@ export async function deletePhoto(p: Photo): Promise<void> {
   check(await sb().from("progress_photos").delete().eq("id", p.id));
 }
 
-// ---------------------------------------------------------------------
-// Ernährung
-// ---------------------------------------------------------------------
-export async function listNutrition(fromDate: string, toDate: string): Promise<NutritionEntry[]> {
-  return check(await sb().from("nutrition_entries").select("*").gte("date", fromDate).lte("date", toDate).order("created_at"));
-}
-
-export async function saveNutrition(n: TablesInsert<"nutrition_entries">, id?: string): Promise<void> {
-  const uid = await getUserId();
-  if (id) check(await sb().from("nutrition_entries").update(n).eq("id", id));
-  else check(await sb().from("nutrition_entries").insert({ ...n, user_id: uid }));
-}
-
-export async function deleteNutrition(id: string): Promise<void> {
-  check(await sb().from("nutrition_entries").delete().eq("id", id));
-}
 
 // ---------------------------------------------------------------------
 // Konto

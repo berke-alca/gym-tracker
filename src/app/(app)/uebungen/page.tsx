@@ -41,8 +41,7 @@ export default function ExercisesPage() {
   return (
     <div>
       <PageHeader
-        title="Übungen & Maschinen"
-        subtitle="Tippe eine Übung an, um dein Gewicht zu notieren"
+        title="Übungen"
         action={
           <Link href="/uebungen/neu">
             <Button size="sm">

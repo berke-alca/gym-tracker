@@ -1,6 +1,6 @@
 # IronLog – Gym Tracker
 
-Eine vollständige Trainings-App als PWA: Trainingspläne, Live-Training mit Vorwerten und Pausentimer, Übungsbibliothek, Körpergewicht und Maße, Statistiken, Kalender, Muskelgruppen-Übersicht, Ziele mit automatischer Rekord-Erkennung, Verlauf, private Fortschrittsfotos und einfache Ernährungserfassung. Komplett auf Deutsch, Dark Mode, mobil zuerst.
+Eine vollständige Trainings-App als PWA: Trainingspläne, Live-Training mit Vorwerten und Pausentimer, Übungsbibliothek, Körpergewicht und Maße, Kraft-Tagebuch „Meine Gewichte“ pro Maschine, Statistiken, Kalender, Muskelgruppen-Übersicht, Ziele mit automatischer Rekord-Erkennung, Verlauf und private Fortschrittsfotos. Komplett auf Deutsch, Dark Mode, mobil zuerst.
 
 **Stack:** Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Supabase (Postgres, Auth, Storage) · Recharts · Lucide · eigener Service Worker · Vercel
 
@@ -55,6 +55,7 @@ Alle Tabellen, Funktionen, Policies und Storage-Buckets liegen als SQL-Migration
 3. `…_storage.sql` – private Buckets `progress-photos` und `exercise-images` mit Policies
 4. `…_seed_exercises.sql` – 67 Standardübungen (deutsch)
 5. `…_exercise_notes.sql` – „Mein Gewicht“ und Maschinen-Notiz pro Übung
+6. `…_strength_log.sql` – Kraft-Tagebuch: eigene Einträge pro Übung und Tag
 
 **Für das Projekt „gym-tracker“ sind alle Migrationen bereits angewendet.**
 

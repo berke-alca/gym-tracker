@@ -29,6 +29,7 @@ export function ExercisePicker({
   onCreated,
   multi = true,
   online = true,
+  title = "Übung hinzufügen",
 }: {
   open: boolean;
   onClose: () => void;
@@ -36,6 +37,7 @@ export function ExercisePicker({
   onPick: (picked: Exercise[]) => void;
   onCreated?: (ex: Exercise) => void;
   multi?: boolean;
+  title?: string;
   online?: boolean;
 }) {
   const [q, setQ] = useState("");
@@ -65,7 +67,7 @@ export function ExercisePicker({
     <Sheet
       open={open}
       onClose={close}
-      title={creating ? "Neue Übung" : "Übung hinzufügen"}
+      title={creating ? "Neue Übung" : title}
       className="md:max-w-xl"
       footer={
         !creating && multi ? (

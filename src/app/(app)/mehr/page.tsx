@@ -8,8 +8,8 @@ import { SyncIndicator } from "@/components/layout/sync-indicator";
 
 export default function MorePage() {
   const sections = [
+    { title: "Training", items: NAV_MAIN.filter((i) => ["/plaene", "/uebungen", "/verlauf"].includes(i.href)) },
     { title: "Fortschritt", items: NAV_PROGRESS },
-    { title: "Training", items: NAV_MAIN.filter((i) => ["/verlauf", "/uebungen"].includes(i.href)) },
     { title: "Konto", items: NAV_ACCOUNT },
   ];
   return (

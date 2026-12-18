@@ -191,7 +191,7 @@ export default function DashboardPage() {
             />
             <Link href="/koerper">
               <Stat
-                label="Gewicht"
+                label="Körpergewicht"
                 value={derived.latest ? fmtNum(Number(derived.latest.weight), 1) : "–"}
                 unit={derived.latest ? "kg" : undefined}
                 trend={derived.change === null ? "neutral" : derived.change > 0 ? "up" : "down"}

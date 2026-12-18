@@ -194,4 +194,27 @@ do $$ begin
 end $$;
 reset role;
 
+-- Kraft-Tagebuch: ein manueller Eintrag pro Übung und Tag, nur eigene sichtbar
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+do $$
+declare v_bench uuid := (select id from public.exercises where name = 'Bankdrücken' and user_id is null);
+begin
+  insert into public.strength_log (exercise_id, date, weight, reps) values (v_bench, '2026-12-10', 70, 5);
+  insert into public.strength_log (exercise_id, date, weight, reps) values (v_bench, '2026-12-10', 72.5, 3)
+    on conflict (user_id, exercise_id, date) do update set weight = excluded.weight, reps = excluded.reps;
+  assert (select count(*) from public.strength_log) = 1, 'Doppelter Tageseintrag';
+  assert (select weight from public.strength_log) = 72.5, 'Eintrag nicht ersetzt';
+end $$;
+select set_config('request.jwt.claim.sub', '33333333-3333-3333-3333-333333333333', false);
+do $$ begin
+  assert (select count(*) from public.strength_log) = 0, 'Fremde Tagebucheinträge sichtbar';
+  begin
+    insert into public.strength_log (exercise_id, weight) values ((select id from own_ex), 10);
+    assert false, 'Eintrag für fremde Übung angelegt';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+
 select 'ALLE DB-TESTS BESTANDEN' as ergebnis;
