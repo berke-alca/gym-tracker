@@ -1,11 +1,11 @@
 "use client";
 
 import { memo, useState } from "react";
-import { ArrowDown, ArrowUp, Check, History, MoreHorizontal, Plus, StickyNote, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, History, MoreHorizontal, Pencil, Plus, Settings2, StickyNote, Trash2, X } from "lucide-react";
+import { MachineNoteSheet, machineSummary } from "@/components/exercises/machine-note-sheet";
 import type { ActiveExercise, WorkoutAction } from "@/lib/workout/active";
 import { suggestedValues } from "@/lib/workout/active";
-import { muscleLabel } from "@/lib/constants";
-import { cn, fmtNum, fmtRelativeDay, parseDecimal } from "@/lib/utils";
+import { cn, fmtNum, parseDecimal } from "@/lib/utils";
 
 function NumInput({ value, placeholder, onChange, decimal, label, disabled }: { value: number | null; placeholder: string; onChange: (v: number | null) => void; decimal?: boolean; label: string; disabled?: boolean }) {
   // Lokaler Text-Zustand, damit "62," beim Tippen nicht verschwindet
@@ -28,7 +28,7 @@ function NumInput({ value, placeholder, onChange, decimal, label, disabled }: { 
       }}
       onBlur={() => setText(null)}
       className={cn(
-        "h-11 w-full min-w-0 rounded-xl border bg-surface-2 text-center text-base font-semibold tabular-nums transition placeholder:font-normal placeholder:text-subtle focus:border-accent/60 focus:outline-none",
+        "h-12 w-full min-w-0 rounded-xl border bg-surface-2 text-center text-lg font-semibold tabular-nums transition placeholder:font-normal placeholder:text-subtle focus:border-accent/60 focus:outline-none",
         disabled ? "border-transparent bg-transparent text-accent" : "border-line",
       )}
     />
@@ -39,6 +39,8 @@ function NumInput({ value, placeholder, onChange, decimal, label, disabled }: { 
 export const ExerciseCard = memo(function ExerciseCard({ ex, index, count, dispatch }: { ex: ActiveExercise; index: number; count: number; dispatch: (a: WorkoutAction) => void }) {
   const [menu, setMenu] = useState(false);
   const [notesOpen, setNotesOpen] = useState(!!ex.notes);
+  const [machineOpen, setMachineOpen] = useState(false);
+  const machine = machineSummary({ weight: ex.myWeight ?? null, note: ex.machineNote ?? null });
   const done = ex.sets.filter((s) => s.completed).length;
   const last = ex.lastSets;
   const lastTop = last.length ? last.reduce((a, b) => (b.weight > a.weight || (b.weight === a.weight && b.reps > a.reps) ? b : a)) : null;
@@ -47,12 +49,12 @@ export const ExerciseCard = memo(function ExerciseCard({ ex, index, count, dispa
     <section className={cn("rounded-[var(--radius-card)] border bg-surface shadow-card transition", ex.completed ? "border-accent/30" : "border-line/70")}>
       <header className="flex items-start justify-between gap-2 p-4 pb-2">
         <div className="min-w-0">
-          <h3 className="flex items-center gap-2 text-[17px] font-bold leading-tight tracking-tight">
+          <h3 className="flex items-center gap-2 text-lg font-bold leading-tight tracking-tight">
             {ex.completed && <Check className="h-4 w-4 shrink-0 text-accent" />}
             <span className="truncate">{ex.name}</span>
           </h3>
           <p className="text-xs text-muted">
-            {muscleLabel(ex.primaryMuscle)} · {done}/{ex.sets.length} Sätze
+            {done} von {ex.sets.length} Sätzen
           </p>
         </div>
         <div className="relative">
@@ -65,7 +67,8 @@ export const ExerciseCard = memo(function ExerciseCard({ ex, index, count, dispa
               <div className="absolute right-0 z-20 mt-1 w-56 overflow-hidden rounded-2xl border border-line bg-surface-2 py-1 text-sm shadow-2xl animate-fade-in">
                 {[
                   { icon: Check, label: ex.completed ? "Als offen markieren" : "Übung abschließen", act: () => dispatch({ type: "toggleExercise", exId: ex.id }) },
-                  { icon: StickyNote, label: "Notiz", act: () => setNotesOpen(true) },
+                  { icon: StickyNote, label: "Notiz zu heute", act: () => setNotesOpen(true) },
+                  ...(ex.exerciseId ? [{ icon: Settings2, label: "Mein Gewicht & Maschine", act: () => setMachineOpen(true) }] : []),
                   { icon: ArrowUp, label: "Nach oben", act: () => dispatch({ type: "moveExercise", exId: ex.id, dir: -1 }), disabled: index === 0 },
                   { icon: ArrowDown, label: "Nach unten", act: () => dispatch({ type: "moveExercise", exId: ex.id, dir: 1 }), disabled: index === count - 1 },
                   { icon: Trash2, label: "Übung entfernen", act: () => dispatch({ type: "removeExercise", exId: ex.id }), danger: true },
@@ -89,20 +92,38 @@ export const ExerciseCard = memo(function ExerciseCard({ ex, index, count, dispa
         </div>
       </header>
 
-      {/* Letztes Training */}
-      <div className="mx-4 mb-3 flex items-start gap-2 rounded-xl bg-surface-2/70 px-3 py-2 text-xs">
-        <History className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" />
-        {last.length ? (
-          <div className="min-w-0 text-muted">
-            <span className="text-fg">Letztes Training</span> ({fmtRelativeDay(ex.lastDate!)}): {lastTop && <span className="font-semibold text-fg">{fmtNum(lastTop.weight, 2)} kg × {lastTop.reps}</span>}
-            <div className="mt-0.5 truncate text-subtle">
-              {last.map((s) => `${fmtNum(s.weight, 2)}×${s.reps}`).join(" · ")}
-              {" · "}Letzter Satz: {fmtNum(last[last.length - 1].weight, 2)} kg × {last[last.length - 1].reps}
-            </div>
-          </div>
-        ) : (
-          <span className="text-muted">Erstes Mal – {ex.targetReps ? `Ziel: ${ex.targetSets} × ${ex.targetReps}${ex.targetWeight ? ` mit ${fmtNum(ex.targetWeight, 2)} kg` : ""}` : "finde dein Arbeitsgewicht"}.</span>
-        )}
+      {/* Letztes Training & persönliche Maschinen-Infos */}
+      <div className="mx-4 mb-3 space-y-1.5 text-sm">
+        <p className="flex items-center gap-2 text-muted">
+          <History className="h-4 w-4 shrink-0 text-accent" />
+          {last.length && lastTop ? (
+            <span className="min-w-0 truncate">
+              Letztes Mal: <span className="font-semibold text-fg">{fmtNum(lastTop.weight, 2)} kg × {lastTop.reps}</span>
+              {last.length > 1 && (
+                <span className="text-subtle">
+                  {" "}
+                  · letzter Satz {fmtNum(last[last.length - 1].weight, 2)} × {last[last.length - 1].reps}
+                </span>
+              )}
+            </span>
+          ) : (
+            <span>Erstes Mal{ex.targetReps ? ` · Ziel ${ex.targetSets} × ${ex.targetReps}` : ""}</span>
+          )}
+        </p>
+        {ex.exerciseId &&
+          (machine ? (
+            <button type="button" onClick={() => setMachineOpen(true)} className="flex w-full items-center gap-2 text-left text-muted hover:text-fg">
+              <Settings2 className="h-4 w-4 shrink-0 text-accent" />
+              <span className="min-w-0 truncate">
+                Mein Gewicht: <span className="font-semibold text-fg">{machine}</span>
+              </span>
+              <Pencil className="h-3.5 w-3.5 shrink-0 text-subtle" />
+            </button>
+          ) : (
+            <button type="button" onClick={() => setMachineOpen(true)} className="flex items-center gap-2 text-subtle hover:text-fg">
+              <Plus className="h-4 w-4 shrink-0" /> Mein Gewicht / Maschine notieren
+            </button>
+          ))}
       </div>
 
       {notesOpen && (
@@ -119,23 +140,21 @@ export const ExerciseCard = memo(function ExerciseCard({ ex, index, count, dispa
 
       {/* Sätze */}
       <div className="px-2 pb-2">
-        <div className="grid grid-cols-[2.25rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_2.75rem] items-center gap-1.5 px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-subtle">
+        <div className="grid grid-cols-[2.25rem_minmax(0,1fr)_minmax(0,1fr)_3rem] items-center gap-2 px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-subtle">
           <span className="text-center">Satz</span>
-          <span className="text-center">Vorher</span>
           <span className="text-center">kg</span>
           <span className="text-center">Wdh.</span>
           <span />
         </div>
         {ex.sets.map((s, i) => {
           const sug = suggestedValues(ex, i);
-          const prev = ex.lastSets[i];
           let workNo = 0;
           for (let j = 0; j <= i; j++) if (!ex.sets[j].isWarmup) workNo++;
           return (
             <div
               key={s.id}
               className={cn(
-                "group grid grid-cols-[2.25rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_2.75rem] items-center gap-1.5 rounded-xl px-2 py-1 transition-colors",
+                "group grid grid-cols-[2.25rem_minmax(0,1fr)_minmax(0,1fr)_3rem] items-center gap-2 rounded-xl px-2 py-1 transition-colors",
                 s.completed && "bg-accent/[0.07]",
               )}
             >
@@ -148,14 +167,13 @@ export const ExerciseCard = memo(function ExerciseCard({ ex, index, count, dispa
               >
                 {s.isWarmup ? "W" : workNo}
               </button>
-              <span className="truncate text-center text-xs tabular-nums text-subtle">{prev ? `${fmtNum(prev.weight, 2)}×${prev.reps}` : "–"}</span>
               <NumInput label={`Gewicht Satz ${i + 1}`} decimal value={s.weight} placeholder={sug.weight !== null ? fmtNum(sug.weight, 2) : "0"} onChange={(v) => dispatch({ type: "updateSet", exId: ex.id, setId: s.id, patch: { weight: v } })} />
               <NumInput label={`Wiederholungen Satz ${i + 1}`} value={s.reps} placeholder={sug.reps !== null ? String(sug.reps) : "0"} onChange={(v) => dispatch({ type: "updateSet", exId: ex.id, setId: s.id, patch: { reps: v } })} />
               <button
                 type="button"
                 onClick={() => dispatch({ type: "toggleSet", exId: ex.id, setId: s.id })}
                 className={cn(
-                  "grid h-11 w-11 place-items-center rounded-xl transition active:scale-90",
+                  "grid h-12 w-12 place-items-center rounded-xl transition active:scale-90",
                   s.completed ? "bg-accent text-accent-fg animate-pop" : "bg-surface-3 text-subtle hover:text-fg",
                 )}
                 aria-label={s.completed ? "Satz nicht erledigt" : "Satz erledigt"}
@@ -182,6 +200,16 @@ export const ExerciseCard = memo(function ExerciseCard({ ex, index, count, dispa
           )}
         </div>
       </div>
+      {machineOpen && ex.exerciseId && (
+        <MachineNoteSheet
+          open
+          onClose={() => setMachineOpen(false)}
+          exerciseId={ex.exerciseId}
+          exerciseName={ex.name}
+          initial={{ weight: ex.myWeight ?? null, note: ex.machineNote ?? null }}
+          onSaved={(info) => dispatch({ type: "setMachineInfo", exerciseId: ex.exerciseId!, weight: info.weight, note: info.note })}
+        />
+      )}
     </section>
   );
 });

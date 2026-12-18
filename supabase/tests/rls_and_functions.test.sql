@@ -167,4 +167,31 @@ do $$ begin
 end $$;
 reset role;
 
+-- Übungsnotizen ("Mein Gewicht"): nur eigene, auch für Standardübungen
+insert into auth.users (id, email) values ('33333333-3333-3333-3333-333333333333', 'c@test.de');
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+do $$
+declare v_bench uuid := (select id from public.exercises where name = 'Bankdrücken' and user_id is null);
+begin
+  insert into public.exercise_notes (exercise_id, working_weight, note) values (v_bench, 62.5, 'Sitz Stufe 4');
+  insert into public.exercise_notes (exercise_id, working_weight, note) values (v_bench, 65, null)
+    on conflict (user_id, exercise_id) do update set working_weight = excluded.working_weight, note = excluded.note;
+  assert (select working_weight from public.exercise_notes where exercise_id = v_bench) = 65, 'Upsert Notiz fehlgeschlagen';
+end $$;
+reset role;
+create temp table own_ex as select id from public.exercises where user_id = '11111111-1111-1111-1111-111111111111' limit 1;
+grant select on own_ex to authenticated;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '33333333-3333-3333-3333-333333333333', false);
+do $$ begin
+  assert (select count(*) from public.exercise_notes) = 0, 'Fremde Notizen sichtbar';
+  begin
+    insert into public.exercise_notes (exercise_id, working_weight) values ((select id from own_ex), 10);
+    assert false, 'Notiz für fremde Übung angelegt';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+
 select 'ALLE DB-TESTS BESTANDEN' as ergebnis;

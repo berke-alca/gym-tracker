@@ -9,7 +9,7 @@ import { SyncIndicator } from "@/components/layout/sync-indicator";
 export default function MorePage() {
   const sections = [
     { title: "Fortschritt", items: NAV_PROGRESS },
-    { title: "Training", items: NAV_MAIN.filter((i) => ["/uebungen", "/kalender"].includes(i.href)) },
+    { title: "Training", items: NAV_MAIN.filter((i) => ["/verlauf", "/uebungen"].includes(i.href)) },
     { title: "Konto", items: NAV_ACCOUNT },
   ];
   return (

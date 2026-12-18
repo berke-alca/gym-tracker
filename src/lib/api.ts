@@ -8,12 +8,16 @@
 import { getSupabase } from "@/lib/supabase/client";
 import type { Tables, TablesInsert, TablesUpdate, Json } from "@/lib/database.types";
 import { cacheGet, cacheSet } from "@/lib/offline/store";
+import { VISIBLE_RECORD_TYPES } from "@/lib/constants";
 import type { LastPerformanceMap } from "@/lib/workout/active";
 import type { SaveResult } from "@/lib/offline/outbox";
 import type { WorkoutPayload } from "@/lib/workout/active";
 
 export type Profile = Tables<"profiles">;
 export type Exercise = Tables<"exercises">;
+export type ExerciseNote = Tables<"exercise_notes">;
+/** Persönliche Maschinen-Infos pro Übung, nach exercise_id. */
+export type MachineNotes = Record<string, { weight: number | null; note: string | null }>;
 export type Plan = Tables<"training_plans">;
 export type PlanExercise = Tables<"plan_exercises">;
 export type PlanExerciseWithExercise = PlanExercise & { exercise: Exercise };
@@ -112,6 +116,37 @@ export async function deleteExercise(id: string): Promise<void> {
   const ex = await getExercise(id);
   if (ex.image_path) await sb().storage.from("exercise-images").remove([ex.image_path]);
   check(await sb().from("exercises").delete().eq("id", id));
+}
+
+export async function listExerciseNotes(): Promise<MachineNotes> {
+  const rows = check(await sb().from("exercise_notes").select("exercise_id, working_weight, note"));
+  const map: MachineNotes = {};
+  for (const r of rows) map[r.exercise_id] = { weight: r.working_weight === null ? null : Number(r.working_weight), note: r.note };
+  return map;
+}
+
+export async function getExerciseNote(exerciseId: string): Promise<{ weight: number | null; note: string | null } | null> {
+  const row = check(await sb().from("exercise_notes").select("working_weight, note").eq("exercise_id", exerciseId).maybeSingle());
+  return row ? { weight: row.working_weight === null ? null : Number(row.working_weight), note: row.note } : null;
+}
+
+/** Speichert "Mein Gewicht" + Notiz. Sind beide leer, wird der Eintrag gelöscht. */
+export async function saveExerciseNote(exerciseId: string, weight: number | null, note: string | null): Promise<void> {
+  const uid = await getUserId();
+  const clean = note?.trim() || null;
+  if (weight === null && !clean) {
+    check(await sb().from("exercise_notes").delete().eq("exercise_id", exerciseId));
+  } else {
+    check(await sb().from("exercise_notes").upsert({ user_id: uid, exercise_id: exerciseId, working_weight: weight, note: clean }, { onConflict: "user_id,exercise_id" }));
+  }
+  // Offline-Cache des Trainingsmodus aktuell halten
+  const cached = await cacheGet<TrainingBundle>("cache:bundle");
+  if (cached) {
+    const notes = { ...(cached.machineNotes ?? {}) };
+    if (weight === null && !clean) delete notes[exerciseId];
+    else notes[exerciseId] = { weight, note: clean };
+    await cacheSet("cache:bundle", { ...cached, machineNotes: notes });
+  }
 }
 
 export async function uploadExerciseImage(file: File): Promise<string> {
@@ -235,6 +270,8 @@ export interface TrainingBundle {
   plans: PlanWithExercises[];
   exercises: Exercise[];
   lastPerformance: LastPerformanceMap;
+  /** Optional, weil ältere Caches das Feld noch nicht haben. */
+  machineNotes?: MachineNotes;
   profile: Profile | null;
   savedAt: number;
 }
@@ -260,10 +297,10 @@ export async function loadTrainingBundle(): Promise<{ bundle: TrainingBundle; fr
   const cached = await cacheGet<TrainingBundle>("cache:bundle");
   try {
     if (!uid) throw new Error("Nicht angemeldet");
-    const [plans, exercises, profile] = await Promise.all([listPlans(), listExercises(), getProfile().catch(() => null)]);
+    const [plans, exercises, profile, machineNotes] = await Promise.all([listPlans(), listExercises(), getProfile().catch(() => null), listExerciseNotes()]);
     const exIds = Array.from(new Set(plans.flatMap((p) => p.plan_exercises.map((pe) => pe.exercise_id))));
     const last = await lastPerformance(exIds);
-    const bundle: TrainingBundle = { userId: uid, plans, exercises, lastPerformance: last, profile, savedAt: Date.now() };
+    const bundle: TrainingBundle = { userId: uid, plans, exercises, lastPerformance: last, machineNotes, profile, savedAt: Date.now() };
     await cacheSet("cache:bundle", bundle);
     return { bundle, fromCache: false };
   } catch (e) {
@@ -316,7 +353,7 @@ export async function updateSessionMeta(id: string, patch: { name?: string; note
 }
 
 export async function recordsForSession(sessionId: string): Promise<PersonalRecord[]> {
-  return check(await sb().from("personal_records").select("*").eq("session_id", sessionId).not("previous_value", "is", null));
+  return check(await sb().from("personal_records").select("*").eq("session_id", sessionId).not("previous_value", "is", null).in("record_type", VISIBLE_RECORD_TYPES));
 }
 
 /** Alle Sätze (flach) in einem Zeitraum – Basis für Statistiken. */
@@ -341,7 +378,7 @@ export async function listSessionsLight(fromISO?: string): Promise<Pick<Session,
 }
 
 export async function listCurrentRecords(): Promise<CurrentRecord[]> {
-  return check(await sb().from("current_records").select("*").order("achieved_at", { ascending: false }));
+  return check(await sb().from("current_records").select("*").in("record_type", VISIBLE_RECORD_TYPES).order("achieved_at", { ascending: false }));
 }
 
 export async function listRecentRecords(limit = 10): Promise<(PersonalRecord & { exercise: Pick<Exercise, "name"> | null })[]> {
@@ -350,6 +387,7 @@ export async function listRecentRecords(limit = 10): Promise<(PersonalRecord & {
       .from("personal_records")
       .select("*, exercise:exercises(name)")
       .not("previous_value", "is", null)
+      .in("record_type", VISIBLE_RECORD_TYPES)
       .order("achieved_at", { ascending: false })
       .limit(limit),
   ) as never;

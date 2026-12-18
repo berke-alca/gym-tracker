@@ -23,14 +23,18 @@ const SyncContext = createContext<SyncState | null>(null);
 export const SYNC_EVENT = "gt:synced";
 
 export function announceRecords(toast: ReturnType<typeof useToast>, result?: SaveResult) {
+  // Pro Übung nur eine Meldung – die aussagekräftigste Rekordart gewinnt.
+  const priority: RecordType[] = ["max_gewicht", "geschaetztes_1rm", "max_wiederholungen"];
+  const best = new Map<string, NonNullable<SaveResult["new_records"]>[number]>();
   for (const r of result?.new_records ?? []) {
-    const label = RECORD_TYPES[r.record_type as RecordType] ?? r.record_type;
-    const detail =
-      r.record_type === "max_wiederholungen"
-        ? `${fmtNum(r.value, 0)} Wdh.`
-        : r.record_type === "max_satzvolumen"
-          ? `${fmtNum(r.value, 0)} kg Volumen`
-          : `${fmtNum(r.value, 2)} kg`;
+    const rank = priority.indexOf(r.record_type as RecordType);
+    if (rank < 0) continue;
+    const prev = best.get(r.exercise_id);
+    if (!prev || rank < priority.indexOf(prev.record_type as RecordType)) best.set(r.exercise_id, r);
+  }
+  for (const r of best.values()) {
+    const label = RECORD_TYPES[r.record_type as RecordType];
+    const detail = r.record_type === "max_wiederholungen" ? `${fmtNum(r.value, 0)} Wdh.` : `${fmtNum(r.value, 2)} kg`;
     toast.record(`Neuer Rekord: ${r.exercise_name}`, `${label}: ${detail}`);
   }
 }

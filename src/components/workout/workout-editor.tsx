@@ -2,14 +2,28 @@
 
 import { useState } from "react";
 import { Plus } from "lucide-react";
-import type { Exercise } from "@/lib/api";
+import type { Exercise, MachineNotes } from "@/lib/api";
 import * as api from "@/lib/api";
 import type { ActiveWorkout, WorkoutAction } from "@/lib/workout/active";
 import { ExercisePicker } from "@/components/exercises/exercise-picker";
 import { ExerciseCard } from "./exercise-card";
 
 /** Liste aller Übungen eines (laufenden oder nachgetragenen) Trainings. */
-export function WorkoutEditor({ workout, dispatch, exercises, online, defaultRest }: { workout: ActiveWorkout; dispatch: (a: WorkoutAction) => void; exercises: Exercise[]; online: boolean; defaultRest: number }) {
+export function WorkoutEditor({
+  workout,
+  dispatch,
+  exercises,
+  online,
+  defaultRest,
+  machineNotes = {},
+}: {
+  workout: ActiveWorkout;
+  dispatch: (a: WorkoutAction) => void;
+  exercises: Exercise[];
+  online: boolean;
+  defaultRest: number;
+  machineNotes?: MachineNotes;
+}) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [extra, setExtra] = useState<Exercise[]>([]);
 
@@ -25,7 +39,7 @@ export function WorkoutEditor({ workout, dispatch, exercises, online, defaultRes
     for (const ex of list) {
       dispatch({
         type: "addExercise",
-        input: { exerciseId: ex.id, name: ex.name, primaryMuscle: ex.primary_muscle, targetSets: 3, targetReps: null, targetWeight: null, restSeconds: defaultRest },
+        input: { exerciseId: ex.id, name: ex.name, primaryMuscle: ex.primary_muscle, targetSets: 3, targetReps: null, targetWeight: null, restSeconds: defaultRest, myWeight: machineNotes[ex.id]?.weight ?? null, machineNote: machineNotes[ex.id]?.note ?? null },
         last: last[ex.id],
       });
     }

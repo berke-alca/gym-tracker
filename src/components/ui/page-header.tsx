@@ -11,8 +11,8 @@ export function PageHeader({ title, subtitle, action, back }: { title: ReactNode
             <ChevronLeft className="h-4 w-4" /> Zurück
           </Link>
         )}
-        <h1 className="truncate text-2xl font-bold tracking-tight md:text-3xl">{title}</h1>
-        {subtitle && <p className="mt-0.5 text-sm text-muted">{subtitle}</p>}
+        <h1 className="truncate text-3xl font-bold tracking-tight">{title}</h1>
+        {subtitle && <p className="mt-1 text-[15px] text-muted">{subtitle}</p>}
       </div>
       {action && <div className="flex shrink-0 items-center gap-2">{action}</div>}
     </header>

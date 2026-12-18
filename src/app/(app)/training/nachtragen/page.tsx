@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import * as api from "@/lib/api";
 import { useAsync } from "@/lib/hooks/use-async";
 import { useOnline } from "@/lib/hooks/use-online";
-import { createWorkout, completedSetCount, toPayload, workoutReducer, type ActiveWorkout, type WorkoutAction } from "@/lib/workout/active";
+import { createWorkout, planInputs, completedSetCount, toPayload, workoutReducer, type ActiveWorkout, type WorkoutAction } from "@/lib/workout/active";
 import { useSync, announceRecords } from "@/components/providers/sync-provider";
 import { WorkoutEditor } from "@/components/workout/workout-editor";
 import { PageHeader } from "@/components/ui/page-header";
@@ -61,16 +61,7 @@ export default function LogPastWorkoutPage() {
     const w = createWorkout({
       name: plan?.name ?? "Training",
       planId: plan?.id ?? null,
-      exercises:
-        plan?.plan_exercises.map((pe) => ({
-          exerciseId: pe.exercise_id,
-          name: pe.exercise.name,
-          primaryMuscle: pe.exercise.primary_muscle,
-          targetSets: pe.target_sets,
-          targetReps: pe.target_reps,
-          targetWeight: pe.target_weight,
-          restSeconds: pe.rest_seconds,
-        })) ?? [],
+      exercises: plan ? planInputs(plan.plan_exercises, data.bundle.machineNotes) : [],
       last: data.bundle.lastPerformance,
     });
     setWorkout(w);
@@ -137,7 +128,7 @@ export default function LogPastWorkoutPage() {
       {workout && data && (
         <>
           <p className="text-sm text-muted">Trage Gewicht und Wiederholungen ein und hake die absolvierten Sätze ab.</p>
-          <WorkoutEditor workout={workout} dispatch={dispatch} exercises={data.bundle.exercises} online={online} defaultRest={90} />
+          <WorkoutEditor workout={workout} dispatch={dispatch} exercises={data.bundle.exercises} online={online} defaultRest={90} machineNotes={data.bundle.machineNotes} />
           <Textarea label="Notizen" value={workout.notes} maxLength={2000} onChange={(e) => dispatch({ type: "setNotes", notes: e.target.value })} />
           <div className="flex gap-2">
             <Button

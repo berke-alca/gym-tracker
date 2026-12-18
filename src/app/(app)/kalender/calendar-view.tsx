@@ -15,7 +15,7 @@ import { Input, Select } from "@/components/ui/input";
 import { ErrorState } from "@/components/ui/feedback";
 import { useToast } from "@/components/ui/toast";
 import { planColor } from "@/lib/constants";
-import { addDays, cn, errorMessage, fmtDateLong, fmtDuration, fmtMonth, fmtVolume, isSameDay, isoWeek, startOfMonth, startOfWeek, toISODate, todayISO } from "@/lib/utils";
+import { addDays, cn, errorMessage, fmtDateLong, fmtDuration, fmtMonth, isSameDay, isoWeek, startOfMonth, startOfWeek, toISODate, todayISO } from "@/lib/utils";
 
 const WEEKDAYS = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
 type Ev = Awaited<ReturnType<typeof api.listCalendarEvents>>[number];
@@ -248,7 +248,7 @@ function DaySheet({ date, info, plans, onClose, onChanged, toast }: { date: stri
                     <Check className="h-4 w-4 text-accent" /> {s.name}
                   </span>
                   <span className="text-xs text-muted">
-                    {fmtDuration(s.duration_seconds)} · {fmtVolume(Number(s.total_volume))}
+                    {fmtDuration(s.duration_seconds)}
                   </span>
                 </Link>
               ))}

@@ -11,7 +11,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { EmptyState, ErrorState, PageLoader, Spinner } from "@/components/ui/feedback";
 import { planColor } from "@/lib/constants";
-import { cn, errorMessage, fmtDuration, fmtMonth, fmtTime, fmtVolume, fmtWeekday } from "@/lib/utils";
+import { cn, errorMessage, fmtDuration, fmtMonth, fmtTime, fmtWeekday } from "@/lib/utils";
 
 type Row = Awaited<ReturnType<typeof api.listSessions>>[number];
 const PAGE = 30;
@@ -102,7 +102,7 @@ export default function HistoryPage() {
             <h2 className="mb-2 flex items-baseline justify-between text-xs font-semibold uppercase tracking-wider text-subtle">
               <span>{fmtMonth(`${month}-01`)}</span>
               <span className="normal-case tracking-normal">
-                {list.length} Training{list.length === 1 ? "" : "s"} · {fmtVolume(list.reduce((s, r) => s + Number(r.total_volume), 0))}
+                {list.length} Training{list.length === 1 ? "" : "s"}
               </span>
             </h2>
             <div className="space-y-2">
@@ -120,7 +120,7 @@ export default function HistoryPage() {
                         {r.name}
                       </p>
                       <p className="truncate text-xs text-muted">
-                        {fmtTime(d)} · {fmtDuration(r.duration_seconds)} · {r.workout_exercises.length} Übungen · {fmtVolume(Number(r.total_volume))}
+                        {fmtTime(d)} · {fmtDuration(r.duration_seconds)} · {r.workout_exercises.length} Übungen
                       </p>
                     </div>
                     <ChevronRight className="h-5 w-5 text-subtle" />

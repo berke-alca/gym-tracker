@@ -6,14 +6,12 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import type { ActiveWorkout } from "@/lib/workout/active";
 import { completedSetCount, elapsedSeconds, totalSetCount } from "@/lib/workout/active";
-import { totalVolume } from "@/lib/workout/calc";
-import { fmtDuration, fmtVolume } from "@/lib/utils";
+import { fmtDuration } from "@/lib/utils";
 
 export function FinishSheet({ open, onClose, workout, onSave, onDiscard, saving }: { open: boolean; onClose: () => void; workout: ActiveWorkout; onSave: (notes: string) => void; onDiscard: () => void; saving: boolean }) {
   const [notes, setNotes] = useState(workout.notes);
   const done = completedSetCount(workout);
   const total = totalSetCount(workout);
-  const volume = totalVolume(workout.exercises.flatMap((e) => e.sets.filter((s) => s.completed)));
   const open_ = total - done;
 
   return (
@@ -32,7 +30,7 @@ export function FinishSheet({ open, onClose, workout, onSave, onDiscard, saving 
         </div>
       }
     >
-      <div className="grid grid-cols-3 gap-2 text-center">
+      <div className="grid grid-cols-2 gap-2 text-center">
         <div className="rounded-2xl bg-surface-2 p-3">
           <p className="text-lg font-bold">{fmtDuration(elapsedSeconds(workout))}</p>
           <p className="text-[11px] text-muted">Dauer</p>
@@ -42,10 +40,6 @@ export function FinishSheet({ open, onClose, workout, onSave, onDiscard, saving 
             {done}/{total}
           </p>
           <p className="text-[11px] text-muted">Sätze</p>
-        </div>
-        <div className="rounded-2xl bg-surface-2 p-3">
-          <p className="text-lg font-bold">{fmtVolume(volume)}</p>
-          <p className="text-[11px] text-muted">Volumen</p>
         </div>
       </div>
       {done === 0 ? (

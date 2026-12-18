@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
-import { Clock, Dumbbell, Layers, Pencil, Trash2, Trophy, Weight } from "lucide-react";
+import { Clock, Dumbbell, Layers, Pencil, Trash2, Trophy } from "lucide-react";
 import * as api from "@/lib/api";
 import { useAsync } from "@/lib/hooks/use-async";
 import { PageHeader } from "@/components/ui/page-header";
@@ -14,8 +14,8 @@ import { Textarea } from "@/components/ui/input";
 import { useConfirm } from "@/components/ui/confirm";
 import { useToast } from "@/components/ui/toast";
 import { RECORD_TYPES, muscleLabel, planColor, type RecordType } from "@/lib/constants";
-import { bestSet, estimateOneRepMax, totalVolume } from "@/lib/workout/calc";
-import { cn, errorMessage, fmtDateLong, fmtDuration, fmtNum, fmtTime, fmtVolume } from "@/lib/utils";
+import { bestSet, estimateOneRepMax } from "@/lib/workout/calc";
+import { cn, errorMessage, fmtDateLong, fmtDuration, fmtNum, fmtTime } from "@/lib/utils";
 
 async function load(id: string) {
   const [session, records] = await Promise.all([api.getSession(id), api.recordsForSession(id)]);
@@ -81,10 +81,9 @@ export default function SessionDetailPage() {
         </Link>
       )}
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-3 gap-3">
         {[
           { icon: Clock, label: "Dauer", value: fmtDuration(s.duration_seconds) },
-          { icon: Weight, label: "Volumen", value: fmtVolume(Number(s.total_volume)) },
           { icon: Dumbbell, label: "Übungen", value: s.workout_exercises.length },
           { icon: Layers, label: "Sätze", value: setCount },
         ].map((k) => (
@@ -139,7 +138,7 @@ export default function SessionDetailPage() {
                     <p className="truncate font-semibold">{we.exercise_name}</p>
                   )}
                   <p className="text-xs text-muted">
-                    {muscleLabel(we.primary_muscle)} · Volumen {fmtVolume(totalVolume(sets))}
+                    {muscleLabel(we.primary_muscle)}
                     {best && estimateOneRepMax(best.weight, best.reps) ? ` · 1RM ≈ ${fmtNum(estimateOneRepMax(best.weight, best.reps), 1)} kg` : ""}
                   </p>
                 </div>
@@ -155,7 +154,6 @@ export default function SessionDetailPage() {
                     <th className="w-12 pb-1 font-semibold">Satz</th>
                     <th className="pb-1 font-semibold">Gewicht</th>
                     <th className="pb-1 font-semibold">Wdh.</th>
-                    <th className="pb-1 text-right font-semibold">Volumen</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -166,7 +164,6 @@ export default function SessionDetailPage() {
                         <td className={cn("py-1.5 font-semibold", set.is_warmup ? "text-amber-300" : "text-muted")}>{set.is_warmup ? "W" : n}</td>
                         <td className="py-1.5 tabular-nums">{fmtNum(Number(set.weight), 2)} kg</td>
                         <td className="py-1.5 tabular-nums">{set.reps}</td>
-                        <td className="py-1.5 text-right tabular-nums text-muted">{fmtNum(Number(set.weight) * set.reps, 0)} kg</td>
                       </tr>
                     );
                   })}

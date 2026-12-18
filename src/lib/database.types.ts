@@ -19,6 +19,14 @@ export type Database = {
         Update: { created_at?: string; description?: string | null; equipment?: string; id?: string; image_path?: string | null; name?: string; primary_muscle?: string; secondary_muscles?: string[]; updated_at?: string; user_id?: string | null }
         Relationships: []
       }
+      exercise_notes: {
+        Row: { created_at: string; exercise_id: string; note: string | null; updated_at: string; user_id: string; working_weight: number | null }
+        Insert: { created_at?: string; exercise_id: string; note?: string | null; updated_at?: string; user_id?: string; working_weight?: number | null }
+        Update: { created_at?: string; exercise_id?: string; note?: string | null; updated_at?: string; user_id?: string; working_weight?: number | null }
+        Relationships: [
+          { foreignKeyName: "exercise_notes_exercise_id_fkey"; columns: ["exercise_id"]; isOneToOne: false; referencedRelation: "exercises"; referencedColumns: ["id"] },
+        ]
+      }
       training_plans: {
         Row: { color: string; created_at: string; description: string | null; id: string; muscle_groups: string[]; name: string; updated_at: string; user_id: string }
         Insert: { color?: string; created_at?: string; description?: string | null; id?: string; muscle_groups?: string[]; name: string; updated_at?: string; user_id?: string }
