@@ -1,0 +1,170 @@
+-- Integrationstest für RLS, save_workout (Idempotenz + Rekorde) und Storage.
+-- Läuft mit: npm run test:db   (benötigt lokales PostgreSQL, siehe README)
+\set ON_ERROR_STOP on
+
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('11111111-1111-1111-1111-111111111111', 'a@test.de', '{"display_name":"Anna"}'),
+  ('22222222-2222-2222-2222-222222222222', 'b@test.de', '{}');
+
+-- Profil wurde per Trigger angelegt
+do $$ begin
+  assert (select count(*) from public.profiles) = 2, 'Profile fehlen';
+  assert (select display_name from public.profiles where id = '11111111-1111-1111-1111-111111111111') = 'Anna', 'display_name falsch';
+end $$;
+
+-- ===================== Nutzer A ==============================
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+
+do $$
+declare
+  v_plan uuid;
+  v_bench uuid := (select id from public.exercises where name = 'Bankdrücken' and user_id is null);
+  v_res jsonb;
+begin
+  assert v_bench is not null, 'Standardübung fehlt';
+  assert (select count(*) from public.exercises) >= 60, 'Seed-Übungen nicht sichtbar';
+
+  insert into public.training_plans (name) values ('Push') returning id into v_plan;
+  insert into public.plan_exercises (plan_id, exercise_id, position, target_sets, target_reps, target_weight)
+  values (v_plan, v_bench, 0, 3, 10, 60);
+
+  -- eigene Übung
+  insert into public.exercises (name, primary_muscle, equipment) values ('Meine Übung', 'brust', 'maschine');
+
+  -- Training 1
+  v_res := public.save_workout(jsonb_build_object(
+    'id', 'aaaaaaaa-0000-0000-0000-000000000001',
+    'plan_id', v_plan, 'name', 'Push',
+    'started_at', '2026-12-01T10:00:00Z', 'ended_at', '2026-12-01T11:00:00Z', 'duration_seconds', 3600,
+    'exercises', jsonb_build_array(jsonb_build_object(
+      'id', 'bbbbbbbb-0000-0000-0000-000000000001', 'exercise_id', v_bench,
+      'exercise_name', 'Bankdrücken', 'primary_muscle', 'brust', 'position', 0, 'completed', true,
+      'sets', jsonb_build_array(
+        jsonb_build_object('id', 'cccccccc-0000-0000-0000-000000000001', 'position', 0, 'weight', 60, 'reps', 10),
+        jsonb_build_object('id', 'cccccccc-0000-0000-0000-000000000002', 'position', 1, 'weight', 60, 'reps', 8),
+        jsonb_build_object('id', 'cccccccc-0000-0000-0000-000000000003', 'position', 2, 'weight', 20, 'reps', 15, 'is_warmup', true)
+      )))));
+  assert v_res ->> 'status' = 'created', 'Training 1 nicht angelegt';
+  assert (v_res ->> 'total_volume')::numeric = 1080, 'Volumen falsch: ' || (v_res ->> 'total_volume');
+  assert jsonb_array_length(v_res -> 'new_records') = 0, 'Erstes Training darf keine "neuen" Rekorde melden';
+  assert (select count(*) from public.personal_records) = 4, 'Basis-Rekorde fehlen';
+
+  -- Erneutes Senden desselben Trainings -> keine Duplikate
+  v_res := public.save_workout(jsonb_build_object(
+    'id', 'aaaaaaaa-0000-0000-0000-000000000001', 'name', 'Push',
+    'started_at', '2026-12-01T10:00:00Z', 'exercises', '[]'::jsonb));
+  assert v_res ->> 'status' = 'exists', 'Idempotenz verletzt';
+  assert (select count(*) from public.workout_sessions) = 1, 'Doppeltes Training';
+  assert (select count(*) from public.workout_sets) = 3, 'Sätze verändert';
+
+  -- Training 2 mit mehr Gewicht -> Rekord
+  v_res := public.save_workout(jsonb_build_object(
+    'id', 'aaaaaaaa-0000-0000-0000-000000000002', 'plan_id', v_plan, 'name', 'Push',
+    'started_at', '2026-12-08T10:00:00Z', 'ended_at', '2026-12-08T11:00:00Z', 'duration_seconds', 3500,
+    'exercises', jsonb_build_array(jsonb_build_object(
+      'id', 'bbbbbbbb-0000-0000-0000-000000000002', 'exercise_id', v_bench,
+      'exercise_name', 'Bankdrücken', 'primary_muscle', 'brust', 'position', 0, 'completed', true,
+      'sets', jsonb_build_array(
+        jsonb_build_object('id', 'cccccccc-0000-0000-0000-000000000011', 'position', 0, 'weight', 65, 'reps', 8)
+      )))));
+  assert exists (select 1 from jsonb_array_elements(v_res -> 'new_records') x where x ->> 'record_type' = 'max_gewicht' and (x ->> 'value')::numeric = 65),
+    'Gewichtsrekord nicht erkannt: ' || v_res::text;
+  assert not exists (select 1 from jsonb_array_elements(v_res -> 'new_records') x where x ->> 'record_type' = 'max_wiederholungen'),
+    'Falscher Wiederholungsrekord';
+  assert (select value from public.current_records where exercise_id = v_bench and record_type = 'max_gewicht') = 65, 'current_records falsch';
+
+  -- Letzte Leistung = Training 2
+  assert (select count(*) from public.last_performance(array[v_bench])) = 1, 'last_performance falsch';
+  assert (select weight from public.last_performance(array[v_bench])) = 65, 'last_performance Gewicht falsch';
+
+  -- Statistik-View
+  assert (select count(*) from public.workout_set_facts) = 4, 'workout_set_facts falsch';
+
+  -- Validierung greift
+  begin
+    insert into public.body_weight_entries (date, weight) values ('2026-12-01', 5);
+    assert false, 'CHECK für Gewicht greift nicht';
+  exception when check_violation then null;
+  end;
+  insert into public.body_weight_entries (date, weight) values ('2026-12-01', 82.4);
+
+  -- Storage: eigener Ordner ok
+  insert into storage.objects (bucket_id, name) values ('progress-photos', '11111111-1111-1111-1111-111111111111/foto.jpg');
+end $$;
+
+-- Training löschen -> Rekorde dieser Einheit verschwinden, alte bleiben
+do $$ begin
+  delete from public.workout_sessions where id = 'aaaaaaaa-0000-0000-0000-000000000002';
+  assert (select value from public.current_records cr join public.exercises e on e.id = cr.exercise_id
+          where e.name = 'Bankdrücken' and record_type = 'max_gewicht') = 60, 'Rekord-Rollback falsch';
+end $$;
+
+-- ===================== Nutzer B ==============================
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);
+
+do $$
+declare
+  v_plan_a uuid;
+begin
+  assert (select count(*) from public.training_plans) = 0, 'B sieht Pläne von A';
+  assert (select count(*) from public.workout_sessions) = 0, 'B sieht Trainings von A';
+  assert (select count(*) from public.workout_set_facts) = 0, 'B sieht Sätze von A';
+  assert (select count(*) from public.body_weight_entries) = 0, 'B sieht Gewicht von A';
+  assert (select count(*) from public.personal_records) = 0, 'B sieht Rekorde von A';
+  assert (select count(*) from public.profiles) = 1, 'B sieht fremde Profile';
+  assert not exists (select 1 from public.exercises where name = 'Meine Übung'), 'B sieht eigene Übung von A';
+  assert (select count(*) from storage.objects) = 0, 'B sieht Dateien von A';
+
+  -- B versucht, sich mit A's user_id einzutragen
+  begin
+    insert into public.training_plans (user_id, name) values ('11111111-1111-1111-1111-111111111111', 'Hack');
+    assert false, 'B konnte Plan für A anlegen';
+  exception when insufficient_privilege then null;
+  end;
+
+  -- B versucht, Übung an A's Plan zu hängen (Plan-ID erraten)
+  reset role;
+  select id into v_plan_a from public.training_plans limit 1;
+  set role authenticated;
+  begin
+    insert into public.plan_exercises (plan_id, exercise_id)
+    values (v_plan_a, (select id from public.exercises where user_id is null limit 1));
+    assert false, 'B konnte Übung an fremden Plan hängen';
+  exception when foreign_key_violation then null;
+  end;
+
+  -- B versucht, in A's Storage-Ordner hochzuladen
+  begin
+    insert into storage.objects (bucket_id, name) values ('progress-photos', '11111111-1111-1111-1111-111111111111/hack.jpg');
+    assert false, 'B konnte in fremden Ordner hochladen';
+  exception when insufficient_privilege then null;
+  end;
+
+  -- B versucht, A's Training zu überschreiben (gleiche ID)
+  assert (public.save_workout(jsonb_build_object(
+    'id', 'aaaaaaaa-0000-0000-0000-000000000001', 'name', 'Hack',
+    'started_at', '2026-12-01T10:00:00Z')) ->> 'status') = 'exists', 'Fremde Session überschrieben';
+
+  -- Konto löschen
+  perform public.delete_my_account();
+end $$;
+
+reset role;
+do $$ begin
+  assert (select count(*) from auth.users) = 1, 'Konto nicht gelöscht';
+  assert (select count(*) from public.workout_sessions where user_id = '11111111-1111-1111-1111-111111111111') = 1, 'Daten von A betroffen';
+end $$;
+
+-- Anon darf nichts lesen
+set role anon;
+do $$ begin
+  begin
+    perform 1 from public.training_plans;
+    assert false, 'anon hat Lesezugriff';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+
+select 'ALLE DB-TESTS BESTANDEN' as ergebnis;
