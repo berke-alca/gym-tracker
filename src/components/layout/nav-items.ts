@@ -1,47 +1,29 @@
-import {
-  Activity,
-  BarChart3,
-  CalendarDays,
-  Camera,
-  ClipboardList,
-  Dumbbell,
-  History,
-  Home,
-  Library,
-  NotebookPen,
-  Scale,
-  Target,
-  User,
-  type LucideIcon,
-} from "lucide-react";
+import { CalendarDays, Dumbbell, NotebookPen, User, type LucideIcon } from "lucide-react";
 
 export interface NavItem {
   href: string;
   label: string;
   icon: LucideIcon;
+  /** Weitere Pfade, bei denen der Bereich als aktiv gilt */
+  match: string[];
 }
 
-export const NAV_MAIN: NavItem[] = [
-  { href: "/", label: "Start", icon: Home },
-  { href: "/kalender", label: "Kalender", icon: CalendarDays },
-  { href: "/training", label: "Training", icon: Dumbbell },
-  { href: "/gewichte", label: "Meine Gewichte", icon: NotebookPen },
-  { href: "/plaene", label: "Trainingspläne", icon: ClipboardList },
-  { href: "/uebungen", label: "Übungen", icon: Library },
-  { href: "/verlauf", label: "Verlauf", icon: History },
+/**
+ * Die App hat genau vier Bereiche – alles Wichtige ist mit einem Tipp
+ * erreichbar, es gibt kein „Mehr“-Menü.
+ */
+export const NAV: NavItem[] = [
+  { href: "/", label: "Training", icon: Dumbbell, match: ["/training", "/plaene", "/verlauf"] },
+  { href: "/gewichte", label: "Gewichte", icon: NotebookPen, match: ["/uebungen"] },
+  { href: "/kalender", label: "Kalender", icon: CalendarDays, match: [] },
+  { href: "/profil", label: "Profil", icon: User, match: ["/koerper", "/fotos", "/statistiken", "/muskeln", "/ziele"] },
 ];
-
-export const NAV_PROGRESS: NavItem[] = [
-  { href: "/statistiken", label: "Statistiken", icon: BarChart3 },
-  { href: "/muskeln", label: "Muskelgruppen", icon: Activity },
-  { href: "/koerper", label: "Körper", icon: Scale },
-  { href: "/ziele", label: "Ziele & Rekorde", icon: Target },
-  { href: "/fotos", label: "Fortschrittsbilder", icon: Camera },
-];
-
-export const NAV_ACCOUNT: NavItem[] = [{ href: "/profil", label: "Profil", icon: User }];
 
 export function isActive(pathname: string, href: string) {
   if (href === "/") return pathname === "/";
   return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+export function isNavActive(pathname: string, item: NavItem) {
+  return [item.href, ...item.match].some((h) => isActive(pathname, h));
 }

@@ -61,6 +61,7 @@ export default function HistoryPage() {
   return (
     <div>
       <PageHeader
+        back="/"
         title="Trainingshistorie"
         action={
           <Link href="/training/nachtragen">

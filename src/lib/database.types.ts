@@ -35,6 +35,14 @@ export type Database = {
           { foreignKeyName: "strength_log_exercise_id_fkey"; columns: ["exercise_id"]; isOneToOne: false; referencedRelation: "exercises"; referencedColumns: ["id"] },
         ]
       }
+      weekly_schedule: {
+        Row: { created_at: string; plan_id: string | null; type: string; updated_at: string; user_id: string; weekday: number }
+        Insert: { created_at?: string; plan_id?: string | null; type: string; updated_at?: string; user_id?: string; weekday: number }
+        Update: { created_at?: string; plan_id?: string | null; type?: string; updated_at?: string; user_id?: string; weekday?: number }
+        Relationships: [
+          { foreignKeyName: "weekly_schedule_plan_id_user_id_fkey"; columns: ["plan_id", "user_id"]; isOneToOne: false; referencedRelation: "training_plans"; referencedColumns: ["id", "user_id"] },
+        ]
+      }
       training_plans: {
         Row: { color: string; created_at: string; description: string | null; id: string; muscle_groups: string[]; name: string; updated_at: string; user_id: string }
         Insert: { color?: string; created_at?: string; description?: string | null; id?: string; muscle_groups?: string[]; name: string; updated_at?: string; user_id?: string }

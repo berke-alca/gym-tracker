@@ -102,6 +102,10 @@ export default function WeightsPage() {
         </>
       )}
 
+      <Link href="/uebungen" className="mt-6 block py-2 text-center text-[15px] font-semibold text-muted hover:text-fg">
+        Alle Übungen & Maschinen verwalten →
+      </Link>
+
       {data && (
         <ExercisePicker
           open={pickerOpen}

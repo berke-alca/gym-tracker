@@ -66,3 +66,9 @@ export function weekKey(date: Date): string {
   const dd = String(d.getDate()).padStart(2, "0");
   return `${d.getFullYear()}-${m}-${dd}`;
 }
+
+/** Bester Satz: höchstes Gewicht, bei Gleichstand meiste Wiederholungen. */
+export function topSet<T extends { weight: number; reps: number }>(sets: T[]): T | null {
+  if (sets.length === 0) return null;
+  return sets.reduce((a, b) => (b.weight > a.weight || (b.weight === a.weight && b.reps > a.reps) ? b : a));
+}

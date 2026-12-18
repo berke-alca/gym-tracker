@@ -217,4 +217,36 @@ do $$ begin
 end $$;
 reset role;
 
+-- Feste Trainingstage: nur eigene Pläne, Plan-Löschen räumt auf
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+do $$
+declare v_plan uuid;
+begin
+  insert into public.training_plans (name) values ('Wochenplan-Test') returning id into v_plan;
+  insert into public.weekly_schedule (weekday, type, plan_id) values (0, 'training', v_plan), (2, 'ruhetag', null);
+  assert (select count(*) from public.weekly_schedule) = 2, 'Wochenplan nicht gespeichert';
+  begin
+    insert into public.weekly_schedule (weekday, type, plan_id) values (3, 'training', null);
+    assert false, 'Training ohne Plan erlaubt';
+  exception when check_violation then null;
+  end;
+  delete from public.training_plans where id = v_plan;
+  assert (select count(*) from public.weekly_schedule) = 1, 'Tag mit gelöschtem Plan bleibt stehen';
+end $$;
+reset role;
+create temp table own_plan as select id from public.training_plans where user_id = '11111111-1111-1111-1111-111111111111' limit 1;
+grant select on own_plan to authenticated;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '33333333-3333-3333-3333-333333333333', false);
+do $$ begin
+  assert (select count(*) from public.weekly_schedule) = 0, 'Fremder Wochenplan sichtbar';
+  begin
+    insert into public.weekly_schedule (weekday, type, plan_id) values (0, 'training', (select id from own_plan));
+    assert false, 'Fremder Plan im Wochenplan';
+  exception when foreign_key_violation then null;
+  end;
+end $$;
+reset role;
+
 select 'ALLE DB-TESTS BESTANDEN' as ergebnis;

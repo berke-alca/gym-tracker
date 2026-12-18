@@ -12,7 +12,7 @@ export function BodyView() {
   const [tab, setTab] = useState<"gewicht" | "masse">(params.get("tab") === "masse" ? "masse" : "gewicht");
   return (
     <div>
-      <PageHeader title="Körper" subtitle="Gewicht und Körpermaße" />
+      <PageHeader title="Körpergewicht" subtitle="Gewicht und Körpermaße" back="/profil" />
       <Segmented
         className="mb-5"
         value={tab}
