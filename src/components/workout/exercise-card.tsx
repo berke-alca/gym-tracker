@@ -6,28 +6,20 @@ import { topSet } from "@/lib/workout/calc";
 import { MachineNoteSheet, machineSummary } from "@/components/exercises/machine-note-sheet";
 import type { ActiveExercise, WorkoutAction } from "@/lib/workout/active";
 import { suggestedValues } from "@/lib/workout/active";
-import { cn, fmtNum, parseDecimal } from "@/lib/utils";
+import { cn, fmtNum } from "@/lib/utils";
+import { NumberInput } from "@/components/ui/number-input";
 
 function NumInput({ value, placeholder, onChange, decimal, label, disabled }: { value: number | null; placeholder: string; onChange: (v: number | null) => void; decimal?: boolean; label: string; disabled?: boolean }) {
-  // Lokaler Text-Zustand, damit "62," beim Tippen nicht verschwindet
-  const [text, setText] = useState<string | null>(null);
-  const shown = text ?? (value === null ? "" : String(value).replace(".", ","));
   return (
-    <input
+    <NumberInput
       aria-label={label}
-      inputMode={decimal ? "decimal" : "numeric"}
       enterKeyHint="next"
       disabled={disabled}
-      value={shown}
+      value={value}
+      decimal={decimal}
+      clearOnFocus
       placeholder={placeholder}
-      onFocus={(e) => e.currentTarget.select()}
-      onChange={(e) => {
-        const raw = e.target.value.replace(/[^\d.,]/g, "");
-        setText(raw);
-        const n = decimal ? parseDecimal(raw) : raw === "" ? null : parseInt(raw, 10);
-        if (n === null || (Number.isFinite(n) && n >= 0 && n <= 1000)) onChange(n);
-      }}
-      onBlur={() => setText(null)}
+      onChange={onChange}
       className={cn(
         "h-12 w-full min-w-0 rounded-xl border bg-surface-2 text-center text-lg font-semibold tabular-nums transition placeholder:font-normal placeholder:text-subtle focus:border-accent/60 focus:outline-none",
         disabled ? "border-transparent bg-transparent text-accent" : "border-line",

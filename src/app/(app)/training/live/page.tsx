@@ -19,6 +19,8 @@ import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm";
 import { useToast } from "@/components/ui/toast";
 import { cn, errorMessage, fmtClock } from "@/lib/utils";
+import { useRestAlarm } from "@/lib/hooks/use-rest-alarm";
+import { clearRestAlarm, pushEnabled } from "@/lib/push";
 
 /** Bildschirm während des Trainings anlassen (Wake Lock API). */
 function useWakeLock(active: boolean) {
@@ -77,6 +79,7 @@ export default function LiveWorkoutPage() {
   }, []);
 
   useWakeLock(!!workout && !workout.pausedAt);
+  useRestAlarm(workout?.rest ?? null, !!workout?.pausedAt);
   const now = useNow(1000, !!workout && !workout.pausedAt);
 
   if (workout === undefined) return <PageLoader rows={3} />;
@@ -91,6 +94,7 @@ export default function LiveWorkoutPage() {
     setSaving(true);
     const final = workoutReducer(workout, { type: "setNotes", notes });
     const payload = toPayload(final);
+    if (workout.rest && pushEnabled()) clearRestAlarm().catch(() => undefined);
     try {
       // 1. sicher in die Outbox, 2. senden – erst danach lokales Training löschen
       const res = await submit(payload);
@@ -113,6 +117,7 @@ export default function LiveWorkoutPage() {
   async function discard() {
     const ok = await confirm({ title: "Training verwerfen?", message: "Alle Eingaben dieses Trainings gehen unwiderruflich verloren.", confirmLabel: "Verwerfen", danger: true });
     if (!ok) return;
+    if (workout?.rest && pushEnabled()) clearRestAlarm().catch(() => undefined);
     savedRef.current = true;
     saveActiveWorkout(null);
     setFinishOpen(false);
@@ -120,7 +125,7 @@ export default function LiveWorkoutPage() {
   }
 
   return (
-    <div className={cn("space-y-4", workout.rest && "pb-24")}>
+    <div className={cn("space-y-4", workout.rest && "pb-44")}>
       {/* Kopfzeile */}
       <div className="sticky top-0 z-30 -mx-4 border-b border-line/70 bg-bg/90 px-4 pb-3 pt-[calc(var(--safe-top)+0.5rem)] backdrop-blur-xl md:-mx-8 md:px-8">
         <div className="flex items-center justify-between gap-2">

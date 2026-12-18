@@ -30,7 +30,7 @@ export default function LogPastWorkoutPage() {
     return new URLSearchParams(window.location.search).get("datum") ?? todayISO();
   });
   const [time, setTime] = useState("18:00");
-  const [minutes, setMinutes] = useState(60);
+  const [minutes, setMinutes] = useState("60");
   const [planId, setPlanId] = useState("");
   const [workout, setWorkout] = useState<ActiveWorkout | null>(null);
   const [saving, setSaving] = useState(false);
@@ -76,7 +76,7 @@ export default function LogPastWorkoutPage() {
     if (completedSetCount(workout) === 0) return toast.error("Keine Sätze abgehakt", "Hake die absolvierten Sätze ab.");
     setSaving(true);
     try {
-      const final = workoutReducer(workout, { type: "setManual", startedAt: started, durationSeconds: Math.max(1, minutes) * 60 });
+      const final = workoutReducer(workout, { type: "setManual", startedAt: started, durationSeconds: Math.max(1, Math.min(600, parseInt(minutes, 10) || 60)) * 60 });
       const payload = toPayload(final);
       const res = await submit(payload);
       sessionStorage.removeItem(DRAFT_KEY);
@@ -104,7 +104,7 @@ export default function LogPastWorkoutPage() {
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <Input label="Datum" type="date" max={todayISO()} value={date} onChange={(e) => setDate(e.target.value)} />
             <Input label="Uhrzeit" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
-            <Input label="Dauer" type="number" inputMode="numeric" min={1} max={600} suffix="Min." value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} className="col-span-2 sm:col-span-1" />
+            <Input label="Dauer" inputMode="numeric" suffix="Min." value={minutes} onChange={(e) => setMinutes(e.target.value.replace(/\D/g, "").slice(0, 3))} className="col-span-2 sm:col-span-1" />
           </div>
           {!workout ? (
             <>

@@ -157,6 +157,9 @@ export type Database = {
       }
       muscle_groups: { Args: Record<PropertyKey, never>; Returns: string[] }
       save_workout: { Args: { payload: Json }; Returns: Json }
+      save_push_subscription: { Args: { p_endpoint: string; p_p256dh: string; p_auth: string }; Returns: undefined }
+      set_rest_alarm: { Args: { p_fire_at: string; p_label?: string }; Returns: undefined }
+      clear_rest_alarm: { Args: Record<PropertyKey, never>; Returns: undefined }
     }
     Enums: { [_ in never]: never }
     CompositeTypes: { [_ in never]: never }

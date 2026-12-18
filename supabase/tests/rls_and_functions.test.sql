@@ -249,4 +249,55 @@ do $$ begin
 end $$;
 reset role;
 
+-- Übungsbibliothek: Erweiterung vorhanden, keine doppelten Namen
+do $$ begin
+  assert (select count(*) from public.exercises where user_id is null) >= 160, 'Übungsbibliothek zu klein';
+  assert exists (select 1 from public.exercises where name = 'Hip Thrust (Maschine)' and primary_muscle = 'gesaess'), 'Po-Übungen fehlen';
+end $$;
+
+-- Pausen-Wecker & Push-Abos: nur eigene, Wecker genau einmal abholbar
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+do $$ begin
+  perform public.save_push_subscription('https://push.example/abc', 'p256', 'authkey');
+  perform public.set_rest_alarm(now() + interval '90 seconds', 'Bankdrücken');
+  perform public.set_rest_alarm(now() + interval '105 seconds', 'Bankdrücken');
+  assert (select count(*) from public.rest_alarms) = 1, 'Mehr als ein Wecker pro Nutzer';
+  begin
+    perform public.set_rest_alarm(now() + interval '2 hours', 'x');
+    assert false, 'Zu lange Pause erlaubt';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.claim_due_rest_alarms();
+    assert false, 'Nutzer darf Wecker abholen';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.rest_alarms (fire_at) values (now());
+    assert false, 'Direktes Schreiben in rest_alarms erlaubt';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+select set_config('request.jwt.claim.sub', '33333333-3333-3333-3333-333333333333', false);
+do $$ begin
+  assert (select count(*) from public.rest_alarms) = 0, 'Fremder Wecker sichtbar';
+  assert (select count(*) from public.push_subscriptions) = 0, 'Fremdes Push-Abo sichtbar';
+  -- Dasselbe Gerät meldet sich mit anderem Konto an → Abo wechselt den Besitzer
+  perform public.save_push_subscription('https://push.example/abc', 'p256b', 'authb');
+  assert (select count(*) from public.push_subscriptions) = 1, 'Gerät nicht übernommen';
+  perform public.clear_rest_alarm();
+end $$;
+reset role;
+do $$ begin
+  assert (select count(*) from public.rest_alarms) = 1, 'Fremder Nutzer hat Wecker gelöscht';
+  update public.rest_alarms set fire_at = now() - interval '1 second';
+end $$;
+set role service_role;
+do $$ begin
+  assert (select count(*) from public.claim_due_rest_alarms()) = 1, 'Fälliger Wecker nicht geliefert';
+  assert (select count(*) from public.claim_due_rest_alarms()) = 0, 'Wecker doppelt geliefert';
+end $$;
+reset role;
+
 select 'ALLE DB-TESTS BESTANDEN' as ergebnis;
