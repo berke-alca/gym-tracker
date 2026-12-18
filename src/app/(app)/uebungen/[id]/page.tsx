@@ -3,8 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { ClipboardList, Pencil, Plus, Settings2, Trash2, Trophy, TrendingUp } from "lucide-react";
-import { MachineNoteSheet } from "@/components/exercises/machine-note-sheet";
+import { ChevronRight, ClipboardList, NotebookPen, Pencil, Plus, Trash2, Trophy, TrendingUp } from "lucide-react";
 import * as api from "@/lib/api";
 import { getSupabase } from "@/lib/supabase/client";
 import { useAsync } from "@/lib/hooks/use-async";
@@ -40,8 +39,7 @@ export default function ExerciseDetailPage() {
   const router = useRouter();
   const confirm = useConfirm();
   const toast = useToast();
-  const { data, error, loading, reload, setData } = useAsync(() => loadExercise(id), [id]);
-  const [machineOpen, setMachineOpen] = useState(false);
+  const { data, error, loading, reload } = useAsync(() => loadExercise(id), [id]);
   const [image, setImage] = useState<string | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [adding, setAdding] = useState<string | null>(null);
@@ -130,38 +128,25 @@ export default function ExerciseDetailPage() {
         }
       />
 
-      {/* Mein Gewicht & Maschine */}
-      <button
-        type="button"
-        onClick={() => setMachineOpen(true)}
-        className="flex w-full items-center gap-4 rounded-[var(--radius-card)] border border-accent/30 bg-accent/[0.06] p-5 text-left transition hover:bg-accent/10"
+      {/* Kraft-Tagebuch */}
+      <Link
+        href={`/gewichte/${ex.id}`}
+        className="flex w-full items-center gap-4 rounded-[var(--radius-card)] border border-accent/30 bg-accent/[0.06] p-5 transition hover:bg-accent/10"
       >
         <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-accent text-accent-fg">
-          <Settings2 className="h-6 w-6" />
+          <NotebookPen className="h-6 w-6" />
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-xs font-semibold uppercase tracking-wider text-accent">Mein Gewicht</span>
-          {data.machine?.weight != null || data.machine?.note ? (
-            <>
-              <span className="block text-2xl font-bold tabular-nums">{data.machine.weight != null ? `${fmtNum(data.machine.weight, 2)} kg` : "–"}</span>
-              {data.machine.note && <span className="block truncate text-sm text-muted">{data.machine.note}</span>}
-            </>
+          {data.machine?.weight != null ? (
+            <span className="block text-2xl font-bold tabular-nums">{fmtNum(data.machine.weight, 2)} kg</span>
           ) : (
-            <span className="block text-sm text-muted">Tippen, um dein Gewicht und die Maschinen-Einstellung zu notieren</span>
+            <span className="block text-sm text-muted">Im Kraft-Tagebuch eintragen und Verlauf ansehen</span>
           )}
+          {data.machine?.note && <span className="block truncate text-sm text-muted">{data.machine.note}</span>}
         </span>
-        <Pencil className="h-4 w-4 shrink-0 text-subtle" />
-      </button>
-      {machineOpen && (
-        <MachineNoteSheet
-          open
-          onClose={() => setMachineOpen(false)}
-          exerciseId={ex.id}
-          exerciseName={ex.name}
-          initial={data.machine}
-          onSaved={(info) => setData((d) => (d ? { ...d, machine: info } : d))}
-        />
-      )}
+        <ChevronRight className="h-5 w-5 shrink-0 text-subtle" />
+      </Link>
 
       <Card className="overflow-hidden">
         {image && (
