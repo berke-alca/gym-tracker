@@ -68,8 +68,9 @@ export const RECORD_TYPES = {
   max_gewicht: "Höchstes Gewicht",
   max_wiederholungen: "Meiste Wiederholungen",
   geschaetztes_1rm: "Geschätztes 1RM",
-  max_satzvolumen: "Bestes Satzvolumen",
 } as const;
+/** Rekordarten, die in der App angezeigt werden (Satzvolumen wird nur intern erfasst). */
+export const VISIBLE_RECORD_TYPES = Object.keys(RECORD_TYPES) as (keyof typeof RECORD_TYPES)[];
 export type RecordType = keyof typeof RECORD_TYPES;
 
 export const GOAL_TYPES = {

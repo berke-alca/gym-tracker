@@ -54,8 +54,9 @@ Alle Tabellen, Funktionen, Policies und Storage-Buckets liegen als SQL-Migration
 2. `…_functions.sql` – `save_workout`, `last_performance`, `current_records`, `delete_my_account`
 3. `…_storage.sql` – private Buckets `progress-photos` und `exercise-images` mit Policies
 4. `…_seed_exercises.sql` – 67 Standardübungen (deutsch)
+5. `…_exercise_notes.sql` – „Mein Gewicht“ und Maschinen-Notiz pro Übung
 
-**Für das Projekt „gym-tracker“ sind alle vier Migrationen bereits angewendet.**
+**Für das Projekt „gym-tracker“ sind alle Migrationen bereits angewendet.**
 
 Für ein neues Supabase-Projekt gibt es zwei Wege:
 

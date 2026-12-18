@@ -22,12 +22,12 @@ export interface NavItem {
 }
 
 export const NAV_MAIN: NavItem[] = [
-  { href: "/", label: "Dashboard", icon: Home },
+  { href: "/", label: "Start", icon: Home },
+  { href: "/kalender", label: "Kalender", icon: CalendarDays },
   { href: "/training", label: "Training", icon: Dumbbell },
   { href: "/plaene", label: "Trainingspläne", icon: ClipboardList },
-  { href: "/uebungen", label: "Übungen", icon: Library },
+  { href: "/uebungen", label: "Übungen & Maschinen", icon: Library },
   { href: "/verlauf", label: "Verlauf", icon: History },
-  { href: "/kalender", label: "Kalender", icon: CalendarDays },
 ];
 
 export const NAV_PROGRESS: NavItem[] = [

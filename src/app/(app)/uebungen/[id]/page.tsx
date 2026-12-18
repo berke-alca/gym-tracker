@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { ClipboardList, Pencil, Plus, Trash2, Trophy, TrendingUp } from "lucide-react";
+import { ClipboardList, Pencil, Plus, Settings2, Trash2, Trophy, TrendingUp } from "lucide-react";
+import { MachineNoteSheet } from "@/components/exercises/machine-note-sheet";
 import * as api from "@/lib/api";
 import { getSupabase } from "@/lib/supabase/client";
 import { useAsync } from "@/lib/hooks/use-async";
@@ -22,15 +23,16 @@ import { cn, errorMessage, fmtDate, fmtDateShort, fmtNum } from "@/lib/utils";
 
 async function loadExercise(id: string) {
   const sb = getSupabase();
-  const [exercise, plans, records, facts] = await Promise.all([
+  const [exercise, plans, records, facts, machine] = await Promise.all([
     api.getExercise(id),
     api.listPlans(),
     sb.from("current_records").select("*").eq("exercise_id", id),
     sb.from("workout_set_facts").select("session_id, started_at, weight, reps, is_warmup").eq("exercise_id", id).order("started_at").limit(1000),
+    api.getExerciseNote(id),
   ]);
   if (records.error) throw new Error(records.error.message);
   if (facts.error) throw new Error(facts.error.message);
-  return { exercise, plans, records: records.data ?? [], facts: facts.data ?? [] };
+  return { exercise, plans, records: (records.data ?? []).filter((r) => r.record_type !== "max_satzvolumen"), facts: facts.data ?? [], machine };
 }
 
 export default function ExerciseDetailPage() {
@@ -38,7 +40,8 @@ export default function ExerciseDetailPage() {
   const router = useRouter();
   const confirm = useConfirm();
   const toast = useToast();
-  const { data, error, loading, reload } = useAsync(() => loadExercise(id), [id]);
+  const { data, error, loading, reload, setData } = useAsync(() => loadExercise(id), [id]);
+  const [machineOpen, setMachineOpen] = useState(false);
   const [image, setImage] = useState<string | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [adding, setAdding] = useState<string | null>(null);
@@ -126,6 +129,39 @@ export default function ExerciseDetailPage() {
           ) : undefined
         }
       />
+
+      {/* Mein Gewicht & Maschine */}
+      <button
+        type="button"
+        onClick={() => setMachineOpen(true)}
+        className="flex w-full items-center gap-4 rounded-[var(--radius-card)] border border-accent/30 bg-accent/[0.06] p-5 text-left transition hover:bg-accent/10"
+      >
+        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-accent text-accent-fg">
+          <Settings2 className="h-6 w-6" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-xs font-semibold uppercase tracking-wider text-accent">Mein Gewicht</span>
+          {data.machine?.weight != null || data.machine?.note ? (
+            <>
+              <span className="block text-2xl font-bold tabular-nums">{data.machine.weight != null ? `${fmtNum(data.machine.weight, 2)} kg` : "–"}</span>
+              {data.machine.note && <span className="block truncate text-sm text-muted">{data.machine.note}</span>}
+            </>
+          ) : (
+            <span className="block text-sm text-muted">Tippen, um dein Gewicht und die Maschinen-Einstellung zu notieren</span>
+          )}
+        </span>
+        <Pencil className="h-4 w-4 shrink-0 text-subtle" />
+      </button>
+      {machineOpen && (
+        <MachineNoteSheet
+          open
+          onClose={() => setMachineOpen(false)}
+          exerciseId={ex.id}
+          exerciseName={ex.name}
+          initial={data.machine}
+          onSaved={(info) => setData((d) => (d ? { ...d, machine: info } : d))}
+        />
+      )}
 
       <Card className="overflow-hidden">
         {image && (

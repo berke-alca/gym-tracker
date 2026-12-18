@@ -32,6 +32,27 @@ describe("Live-Training", () => {
     expect(suggestedValues(f, 0)).toEqual({ weight: null, reps: 12 });
   });
 
+  it("nutzt „Mein Gewicht“, wenn es keine Vorwerte gibt, und übernimmt Änderungen live", () => {
+    const w = createWorkout({
+      name: "Beine",
+      planId: null,
+      now: T0,
+      exercises: [{ exerciseId: "ex-press", name: "Beinpresse", primaryMuscle: "quadrizeps", targetSets: 2, targetReps: 10, targetWeight: 80, restSeconds: 90, myWeight: 120, machineNote: "Sitz 5" }],
+      last: {},
+    });
+    expect(w.exercises[0].sets.map((s) => s.weight)).toEqual([120, 120]);
+    expect(w.exercises[0].machineNote).toBe("Sitz 5");
+
+    let next = workoutReducer(w, { type: "toggleSet", exId: w.exercises[0].id, setId: w.exercises[0].sets[0].id, now: T0 });
+    next = workoutReducer(next, { type: "updateSet", exId: w.exercises[0].id, setId: w.exercises[0].sets[1].id, patch: { weight: null } });
+    next = workoutReducer(next, { type: "setMachineInfo", exerciseId: "ex-press", weight: 130, note: "Sitz 6" });
+    const ex = next.exercises[0];
+    expect(ex.myWeight).toBe(130);
+    expect(ex.machineNote).toBe("Sitz 6");
+    expect(ex.sets[0].weight).toBe(120); // abgehakter Satz bleibt
+    expect(ex.sets[1].weight).toBe(130); // leerer offener Satz übernimmt
+  });
+
   it("erzeugt eindeutige IDs für Training, Übungen und Sätze", () => {
     const w = bench();
     const ids = [w.id, ...w.exercises.map((e) => e.id), ...w.exercises.flatMap((e) => e.sets.map((s) => s.id))];

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { BarChart3, CalendarCheck, Clock, Dumbbell, History, Layers, Scale, TrendingUp, Trophy } from "lucide-react";
+import { BarChart3, CalendarCheck, Clock, History, Layers, Scale, TrendingUp, Trophy } from "lucide-react";
 import * as api from "@/lib/api";
 import { useAsync } from "@/lib/hooks/use-async";
 import { useOnSynced } from "@/components/providers/sync-provider";
@@ -15,17 +15,15 @@ import { EmptyState, ErrorState, PageLoader } from "@/components/ui/feedback";
 import { BarSeries, TrendChart } from "@/components/charts";
 import { bucketKey, emptyBuckets, exerciseSeries, strengthGains, type Bucket } from "@/lib/stats";
 import { RECORD_TYPES, type RecordType } from "@/lib/constants";
-import { addDays, cn, fmtDate, fmtDateShort, fmtDuration, fmtMonth, fmtNum, fmtVolume, fromISODate } from "@/lib/utils";
+import { addDays, cn, fmtDate, fmtDateShort, fmtDuration, fmtMonth, fmtNum, fromISODate } from "@/lib/utils";
 
 type Period = "28" | "90" | "180" | "365" | "alle";
-type Metric = "maxWeight" | "e1rm" | "volume" | "maxReps" | "totalReps";
+type Metric = "maxWeight" | "e1rm" | "maxReps";
 
 const METRICS: { value: Metric; label: string; unit: string }[] = [
   { value: "maxWeight", label: "Max. Gewicht", unit: "kg" },
   { value: "e1rm", label: "1RM (geschätzt)", unit: "kg" },
-  { value: "volume", label: "Volumen", unit: "kg" },
   { value: "maxReps", label: "Max. Wdh.", unit: "Wdh." },
-  { value: "totalReps", label: "Wdh. gesamt", unit: "Wdh." },
 ];
 
 async function load(period: Period) {
@@ -39,7 +37,7 @@ export default function StatsPage() {
   const { data, error, loading, reload } = useAsync(() => load(period), [period]);
   useOnSynced(reload);
   const [chosenExerciseId, setExerciseId] = useState("");
-  const [metric, setMetric] = useState<Metric>("e1rm");
+  const [metric, setMetric] = useState<Metric>("maxWeight");
 
   const derived = useMemo(() => {
     if (!data) return null;
@@ -50,15 +48,12 @@ export default function StatsPage() {
     const bucket: Bucket = days > 200 ? "monat" : "woche";
     const label = (k: string) => (bucket === "woche" ? fmtDateShort(k) : fmtMonth(k).replace(/ \d{4}$/, ""));
 
-    const vol = emptyBuckets(start, end, bucket);
     const freq = emptyBuckets(start, end, bucket);
     for (const s of sessions) {
       const k = bucketKey(new Date(s.started_at), bucket);
-      vol.set(k, (vol.get(k) ?? 0) + Number(s.total_volume));
       freq.set(k, (freq.get(k) ?? 0) + 1);
     }
 
-    const totalVolume = sessions.reduce((a, s) => a + Number(s.total_volume), 0);
     const totalDuration = sessions.reduce((a, s) => a + s.duration_seconds, 0);
     const workSets = facts.filter((f) => !f.is_warmup).length;
 
@@ -71,9 +66,7 @@ export default function StatsPage() {
 
     return {
       bucket,
-      volume: [...vol.entries()].map(([k, v]) => ({ label: label(k), value: Math.round(v) })),
       frequency: [...freq.entries()].map(([k, v]) => ({ label: label(k), value: v })),
-      totalVolume,
       avgDuration: sessions.length ? totalDuration / sessions.length : 0,
       perWeek: sessions.length / (days / 7),
       workSets,
@@ -120,9 +113,8 @@ export default function StatsPage() {
 
       {data && derived && data.sessions.length > 0 && (
         <div className={cn("space-y-5 transition-opacity", loading && "opacity-60")}>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="grid grid-cols-3 gap-3">
             <Stat label="Einheiten" value={data.sessions.length} icon={<CalendarCheck className="h-4 w-4" />} hint={`Ø ${fmtNum(derived.perWeek, 1)} pro Woche`} />
-            <Stat label="Volumen" value={fmtVolume(derived.totalVolume)} icon={<Dumbbell className="h-4 w-4" />} hint={`Ø ${fmtVolume(derived.totalVolume / data.sessions.length)} pro Einheit`} />
             <Stat label="Ø Dauer" value={fmtDuration(derived.avgDuration)} icon={<Clock className="h-4 w-4" />} />
             <Stat label="Arbeitssätze" value={derived.workSets} icon={<Layers className="h-4 w-4" />} hint={`Ø ${fmtNum(derived.workSets / data.sessions.length, 0)} pro Einheit`} />
           </div>
@@ -143,27 +135,19 @@ export default function StatsPage() {
             </div>
             <div className="p-5 pt-3">
               {series.filter((s) => s.value !== null).length > 0 ? (
-                <TrendChart data={series} unit={metricInfo.unit} valueLabel={metricInfo.label} zeroBased={metric === "volume" || metric === "totalReps"} />
+                <TrendChart data={series} unit={metricInfo.unit} valueLabel={metricInfo.label} />
               ) : (
                 <p className="py-10 text-center text-sm text-muted">Keine Daten für diese Kennzahl.</p>
               )}
             </div>
           </Card>
 
-          <div className="grid gap-5 lg:grid-cols-2">
-            <Card>
-              <CardHeader title="Trainingsvolumen" subtitle={derived.bucket === "woche" ? "pro Woche" : "pro Monat"} icon={<Dumbbell className="h-4 w-4" />} />
-              <div className="p-5 pt-3">
-                <BarSeries data={derived.volume} unit="kg" valueLabel="Volumen" />
-              </div>
-            </Card>
-            <Card>
+          <Card>
               <CardHeader title="Trainingshäufigkeit" subtitle={derived.bucket === "woche" ? "Einheiten pro Woche" : "Einheiten pro Monat"} icon={<CalendarCheck className="h-4 w-4" />} />
               <div className="p-5 pt-3">
                 <BarSeries data={derived.frequency} unit="Einheiten" valueLabel="Einheiten" />
               </div>
-            </Card>
-          </div>
+          </Card>
 
           <div className="grid gap-5 lg:grid-cols-2">
             <Card>

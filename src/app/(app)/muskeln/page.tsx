@@ -8,10 +8,10 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Segmented } from "@/components/ui/segmented";
 import { EmptyState, ErrorState, PageLoader } from "@/components/ui/feedback";
-import { BarSeries, MuscleRadar } from "@/components/charts";
+import { MuscleRadar } from "@/components/charts";
 import { daysSince, muscleStats } from "@/lib/stats";
 import { MUSCLE_KEYS, muscleLabel } from "@/lib/constants";
-import { addDays, cn, fmtNum, fmtRelativeDay, fmtVolume } from "@/lib/utils";
+import { addDays, cn, fmtNum, fmtRelativeDay } from "@/lib/utils";
 
 type Period = "7" | "28" | "90";
 
@@ -41,7 +41,7 @@ export default function MusclesPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, period]);
 
-  const sortedByVolume = useMemo(() => [...(stats ?? [])].sort((a, b) => b.volume - a.volume), [stats]);
+  const sortedBySets = useMemo(() => [...(stats ?? [])].sort((a, b) => b.sets - a.sets), [stats]);
 
   return (
     <div className="space-y-5">
@@ -83,41 +83,31 @@ export default function MusclesPage() {
             </div>
           </Card>
 
-          <div className="grid gap-5 lg:grid-cols-2">
             <Card>
               <CardHeader title="Sätze pro Woche" subtitle="Sekundäre Muskeln zählen halb" />
               <div className="p-3">
                 <MuscleRadar data={stats.map((s) => ({ label: muscleLabel(s.muscle), value: s.setsPerWeek }))} unit="Sätze/Woche" valueLabel="Sätze pro Woche" />
               </div>
             </Card>
-            <Card>
-              <CardHeader title="Volumen pro Muskelgruppe" subtitle="Gewicht × Wiederholungen" />
-              <div className="p-5 pt-3">
-                <BarSeries horizontal height={Math.max(220, sortedByVolume.filter((s) => s.volume > 0).length * 28)} data={sortedByVolume.filter((s) => s.volume > 0).map((s) => ({ label: muscleLabel(s.muscle), value: s.volume }))} unit="kg" valueLabel="Volumen" />
-              </div>
-            </Card>
-          </div>
 
           <Card>
             <CardHeader title="Übersicht" />
             <div className="overflow-x-auto p-5 pt-3">
-              <table className="w-full min-w-[520px] text-sm">
+              <table className="w-full min-w-[420px] text-sm">
                 <thead>
                   <tr className="text-left text-[11px] uppercase tracking-wider text-subtle">
                     <th className="pb-2 font-semibold">Muskel</th>
                     <th className="pb-2 text-right font-semibold">Einheiten/Woche</th>
                     <th className="pb-2 text-right font-semibold">Sätze/Woche</th>
-                    <th className="pb-2 text-right font-semibold">Volumen</th>
                     <th className="pb-2 text-right font-semibold">Zuletzt</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {sortedByVolume.map((s) => (
+                  {sortedBySets.map((s) => (
                     <tr key={s.muscle} className="border-t border-line/50">
                       <td className="py-2 font-medium">{muscleLabel(s.muscle)}</td>
                       <td className="py-2 text-right tabular-nums">{fmtNum(s.sessionsPerWeek, 1)}</td>
                       <td className={cn("py-2 text-right tabular-nums", s.setsPerWeek >= 10 ? "text-accent" : s.setsPerWeek < 4 ? "text-amber-300" : "")}>{fmtNum(s.setsPerWeek, 1)}</td>
-                      <td className="py-2 text-right tabular-nums">{fmtVolume(s.volume)}</td>
                       <td className="py-2 text-right text-muted">{s.lastTrained ? fmtRelativeDay(s.lastTrained) : "–"}</td>
                     </tr>
                   ))}

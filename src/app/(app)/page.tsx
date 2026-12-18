@@ -2,23 +2,22 @@
 
 import Link from "next/link";
 import { useMemo } from "react";
-import { ArrowDownRight, ArrowUpRight, CalendarClock, ChevronRight, Dumbbell, Flame, Play, Scale, Target, Trophy } from "lucide-react";
+import { Check, ChevronRight, Play } from "lucide-react";
 import * as api from "@/lib/api";
 import { useAsync } from "@/lib/hooks/use-async";
 import { useOnSynced } from "@/components/providers/sync-provider";
 import { Card, CardHeader } from "@/components/ui/card";
-import { ErrorState, ProgressBar, Skeleton, EmptyState } from "@/components/ui/feedback";
+import { ErrorState, ProgressBar, Skeleton } from "@/components/ui/feedback";
 import { Stat } from "@/components/ui/stat";
-import { BarSeries } from "@/components/charts";
 import { OfflineBanner } from "@/components/layout/sync-indicator";
 import { evaluateGoal } from "@/lib/goals";
-import { weekKey } from "@/lib/workout/calc";
 import { planColor, RECORD_TYPES, type RecordType } from "@/lib/constants";
-import { addDays, cn, fmtDate, fmtDateShort, fmtDuration, fmtNum, fmtRelativeDay, fmtVolume, startOfWeek, toISODate, todayISO } from "@/lib/utils";
+import { addDays, cn, fmtDate, fmtDateShort, fmtNum, fmtRelativeDay, startOfWeek, toISODate, todayISO } from "@/lib/utils";
 
 async function loadDashboard() {
   const since = toISODate(addDays(startOfWeek(new Date()), -7 * 7));
-  const [profile, weights, sessions, last, next, goals, records, plans, recent] = await Promise.all([
+  const weekStart = startOfWeek(new Date());
+  const [profile, weights, sessions, last, next, goals, records, plans, recent, events] = await Promise.all([
     api.getProfile(),
     api.listWeights(),
     api.listSessionsLight(new Date(since).toISOString()),
@@ -28,8 +27,9 @@ async function loadDashboard() {
     api.listCurrentRecords(),
     api.listPlans(),
     api.listRecentRecords(3),
+    api.listCalendarEvents(toISODate(weekStart), toISODate(addDays(weekStart, 6))),
   ]);
-  return { profile, weights, sessions, last: last[0] ?? null, next, goals, records, plans, recent };
+  return { profile, weights, sessions, last: last[0] ?? null, next, goals, records, plans, recent, events };
 }
 
 function greeting() {
@@ -54,14 +54,14 @@ export default function DashboardPage() {
     const weekStart = startOfWeek(new Date()).getTime();
     const thisWeek = data.sessions.filter((s) => new Date(s.started_at).getTime() >= weekStart);
 
-    // Volumen der letzten 8 Wochen
-    const buckets = new Map<string, number>();
-    for (let i = 7; i >= 0; i--) buckets.set(weekKey(addDays(startOfWeek(new Date()), -7 * i)), 0);
-    for (const s of data.sessions) {
-      const k = weekKey(new Date(s.started_at));
-      if (buckets.has(k)) buckets.set(k, (buckets.get(k) ?? 0) + Number(s.total_volume));
-    }
-    const volume = [...buckets.entries()].map(([k, v]) => ({ label: fmtDateShort(k), value: Math.round(v) }));
+    // Wochenübersicht Mo–So: absolvierte und geplante Trainings
+    const week = Array.from({ length: 7 }, (_, i) => {
+      const day = addDays(startOfWeek(new Date()), i);
+      const iso = toISODate(day);
+      const done = data.sessions.filter((s) => toISODate(new Date(s.started_at)) === iso);
+      const planned = data.events.filter((e) => e.date === iso);
+      return { day, iso, done, planned };
+    });
 
     const ctx = { weights: w, records: data.records, sessionDates: data.sessions.map((s) => s.started_at) };
     const goals = data.goals
@@ -69,13 +69,14 @@ export default function DashboardPage() {
       .sort((a, b) => Number(a.s.reached) - Number(b.s.reached))
       .slice(0, 3);
 
-    return { latest, change, thisWeek, volume, goals, refDate: ref?.date ?? null };
+    return { latest, change, thisWeek, week, goals, refDate: ref?.date ?? null };
   }, [data]);
 
   const name = data?.profile.display_name?.split(" ")[0];
+  const todayPlan = data?.next?.plan && data.next.date === todayISO() ? data.next.plan : null;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <OfflineBanner />
       <header className="flex items-end justify-between animate-fade-in">
         <div>
@@ -89,169 +90,153 @@ export default function DashboardPage() {
 
       {error && <ErrorState message={error} onRetry={reload} />}
 
-      {/* Schnellstart */}
-      <Card className="relative overflow-hidden p-5">
-        <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-accent/15 blur-2xl" />
-        <div className="relative flex items-center justify-between gap-4">
-          <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-wider text-accent">Schnellstart</p>
-            <h2 className="mt-1 text-xl font-bold tracking-tight">
-              {data?.next?.plan && data.next.date === todayISO() ? `Heute: ${data.next.plan.name}` : "Bereit fürs Training?"}
-            </h2>
-            <p className="mt-0.5 text-sm text-muted">Starte einen Plan oder ein freies Training.</p>
-          </div>
-          <Link
-            href={data?.next?.plan && data.next.date === todayISO() ? `/training?plan=${data.next.plan.id}` : "/training"}
-            className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-accent text-accent-fg shadow-glow transition active:scale-95"
-            aria-label="Training starten"
-          >
-            <Play className="h-6 w-6 fill-current" />
-          </Link>
-        </div>
+      {/* Hauptaktion: Training starten */}
+      <section className="space-y-3">
+        <Link
+          href={todayPlan ? `/training?plan=${todayPlan.id}` : "/training"}
+          className="flex items-center justify-between gap-4 rounded-[var(--radius-card)] bg-accent p-5 text-accent-fg shadow-glow transition active:scale-[0.98]"
+        >
+          <span className="min-w-0">
+            <span className="block text-sm font-semibold opacity-70">{todayPlan ? "Heute geplant" : "Bereit?"}</span>
+            <span className="block truncate text-2xl font-bold tracking-tight">{todayPlan ? todayPlan.name : "Training starten"}</span>
+          </span>
+          <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-accent-fg/10">
+            <Play className="h-7 w-7 fill-current" />
+          </span>
+        </Link>
         {data && data.plans.length > 0 && (
-          <div className="relative -mx-5 mt-4 flex gap-2 overflow-x-auto px-5 pb-1">
+          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0">
             {data.plans.slice(0, 8).map((p) => {
               const c = planColor(p.color);
               return (
-                <Link key={p.id} href={`/training?plan=${p.id}`} className={cn("flex shrink-0 items-center gap-2 rounded-xl border border-line bg-surface-2 px-3 py-2 text-sm font-medium hover:border-line/0 hover:ring-1", c.ring)}>
-                  <span className={cn("h-2 w-2 rounded-full", c.dot)} />
+                <Link key={p.id} href={`/training?plan=${p.id}`} className="flex h-11 shrink-0 items-center gap-2 rounded-2xl border border-line bg-surface px-4 text-[15px] font-medium hover:bg-surface-2">
+                  <span className={cn("h-2.5 w-2.5 rounded-full", c.dot)} />
                   {p.name}
                 </Link>
               );
             })}
           </div>
         )}
+      </section>
+
+      {/* Wochenkalender */}
+      <Card>
+        <CardHeader
+          title="Deine Woche"
+          action={<Link href="/kalender" className="text-sm font-semibold text-accent">Kalender</Link>}
+        />
+        <div className="grid grid-cols-7 gap-1.5 p-4 pt-3">
+          {derived
+            ? derived.week.map(({ day, iso, done, planned }) => {
+                const isToday = iso === todayISO();
+                const trained = done.length > 0;
+                const plan = planned.find((e) => e.type === "training");
+                const rest = planned.some((e) => e.type === "ruhetag");
+                return (
+                  <Link
+                    key={iso}
+                    href={`/kalender?datum=${iso}`}
+                    className={cn(
+                      "flex flex-col items-center gap-1 rounded-2xl py-2.5 transition active:scale-95",
+                      trained ? "bg-accent text-accent-fg" : "bg-surface-2 hover:bg-surface-3",
+                      isToday && !trained && "ring-2 ring-accent",
+                    )}
+                    aria-label={`${fmtDate(iso)}${trained ? ", trainiert" : plan ? ", Training geplant" : rest ? ", Ruhetag" : ""}`}
+                  >
+                    <span className={cn("text-[10px] font-semibold uppercase", trained ? "text-accent-fg/70" : "text-subtle")}>
+                      {day.toLocaleDateString("de-DE", { weekday: "short" }).slice(0, 2)}
+                    </span>
+                    <span className="text-base font-bold tabular-nums">{day.getDate()}</span>
+                    <span className="flex h-1.5 items-center">
+                      {trained ? (
+                        <Check className="h-3 w-3" />
+                      ) : plan ? (
+                        <span className={cn("h-1.5 w-1.5 rounded-full", planColor(plan.plan?.color).dot)} />
+                      ) : rest ? (
+                        <span className="h-1.5 w-1.5 rounded-full bg-subtle" />
+                      ) : null}
+                    </span>
+                  </Link>
+                );
+              })
+            : <Skeleton className="col-span-7 h-20" />}
+        </div>
+        {data?.next && data.next.date !== todayISO() && (
+          <Link href={`/kalender?datum=${data.next.date}`} className="flex items-center justify-between border-t border-line/60 px-5 py-3.5 text-sm hover:bg-surface-2">
+            <span className="text-muted">
+              Nächstes Training: <span className="font-semibold text-fg">{data.next.plan?.name ?? data.next.title ?? "Training"}</span> · {fmtRelativeDay(data.next.date)}
+            </span>
+            <ChevronRight className="h-4 w-4 text-subtle" />
+          </Link>
+        )}
+        {data && !data.next && (
+          <Link href="/kalender" className="block border-t border-line/60 px-5 py-3.5 text-sm text-muted hover:bg-surface-2 hover:text-fg">
+            Noch nichts geplant – Trainingstage im Kalender festlegen →
+          </Link>
+        )}
       </Card>
 
-      {/* Kennzahlen */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {/* Zwei Kennzahlen statt vieler */}
+      <div className="grid grid-cols-2 gap-3">
         {loading && !data ? (
-          Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-[104px]" />)
+          Array.from({ length: 2 }, (_, i) => <Skeleton key={i} className="h-[112px]" />)
         ) : derived && data ? (
           <>
+            <Stat
+              label="Diese Woche"
+              value={derived.thisWeek.length}
+              unit={`von ${data.profile.weekly_workout_goal}`}
+              hint={derived.thisWeek.length >= data.profile.weekly_workout_goal ? "Wochenziel erreicht 🎉" : "Trainings"}
+              trend={derived.thisWeek.length >= data.profile.weekly_workout_goal ? "up" : "neutral"}
+            />
             <Link href="/koerper">
               <Stat
                 label="Gewicht"
-                icon={<Scale className="h-4 w-4" />}
                 value={derived.latest ? fmtNum(Number(derived.latest.weight), 1) : "–"}
                 unit={derived.latest ? "kg" : undefined}
                 trend={derived.change === null ? "neutral" : derived.change > 0 ? "up" : "down"}
                 hint={
-                  derived.change !== null ? (
-                    <span className="inline-flex items-center gap-0.5">
-                      {derived.change > 0 ? <ArrowUpRight className="h-3 w-3" /> : <ArrowDownRight className="h-3 w-3" />}
-                      {derived.change > 0 ? "+" : ""}
-                      {fmtNum(derived.change, 1)} kg seit {fmtDateShort(derived.refDate!)}
-                    </span>
-                  ) : derived.latest ? (
-                    fmtRelativeDay(derived.latest.date)
-                  ) : (
-                    "Noch kein Eintrag"
-                  )
+                  derived.change !== null
+                    ? `${derived.change > 0 ? "+" : ""}${fmtNum(derived.change, 1)} kg seit ${fmtDateShort(derived.refDate!)}`
+                    : derived.latest
+                      ? fmtRelativeDay(derived.latest.date)
+                      : "Tippen zum Eintragen"
                 }
               />
             </Link>
-            <Stat
-              label="Diese Woche"
-              icon={<Flame className="h-4 w-4" />}
-              value={derived.thisWeek.length}
-              unit={`/ ${data.profile.weekly_workout_goal}`}
-              hint={derived.thisWeek.length >= data.profile.weekly_workout_goal ? "Wochenziel erreicht 🎉" : `${data.profile.weekly_workout_goal - derived.thisWeek.length} bis zum Wochenziel`}
-              trend={derived.thisWeek.length >= data.profile.weekly_workout_goal ? "up" : "neutral"}
-            />
-            <Stat label="Volumen (Woche)" icon={<Dumbbell className="h-4 w-4" />} value={fmtVolume(derived.thisWeek.reduce((s, x) => s + Number(x.total_volume), 0))} hint="Gewicht × Wiederholungen" />
-            <Stat label="Trainingszeit (Woche)" icon={<CalendarClock className="h-4 w-4" />} value={fmtDuration(derived.thisWeek.reduce((s, x) => s + x.duration_seconds, 0))} hint={`${derived.thisWeek.length} Einheit(en)`} />
           </>
         ) : null}
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        {/* Letztes & nächstes Training */}
+      {/* Ziele nur zeigen, wenn es welche gibt */}
+      {derived && derived.goals.length > 0 && (
         <Card>
-          <CardHeader title="Trainings" icon={<Dumbbell className="h-4 w-4" />} action={<Link href="/kalender" className="text-xs text-muted hover:text-fg">Kalender</Link>} />
-          <div className="space-y-2 p-5 pt-4">
-            {loading && !data ? (
-              <Skeleton className="h-32" />
-            ) : (
-              <>
-                <p className="text-xs font-medium uppercase tracking-wide text-subtle">Letztes Training</p>
-                {data?.last ? (
-                  <Link href={`/verlauf/${data.last.id}`} className="flex items-center justify-between rounded-2xl bg-surface-2 p-3.5 transition hover:bg-surface-3">
-                    <div className="min-w-0">
-                      <p className="truncate font-semibold">{data.last.name}</p>
-                      <p className="text-xs text-muted">
-                        {fmtRelativeDay(data.last.started_at)} · {fmtDuration(data.last.duration_seconds)} · {fmtVolume(Number(data.last.total_volume))}
-                      </p>
-                    </div>
-                    <ChevronRight className="h-5 w-5 text-subtle" />
-                  </Link>
-                ) : (
-                  <p className="rounded-2xl bg-surface-2 p-3.5 text-sm text-muted">Noch kein Training absolviert.</p>
-                )}
-                <p className="pt-2 text-xs font-medium uppercase tracking-wide text-subtle">Nächstes geplantes Training</p>
-                {data?.next ? (
-                  <Link href={`/kalender?datum=${data.next.date}`} className="flex items-center justify-between rounded-2xl bg-surface-2 p-3.5 transition hover:bg-surface-3">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <span className={cn("h-2.5 w-2.5 shrink-0 rounded-full", planColor(data.next.plan?.color).dot)} />
-                      <div className="min-w-0">
-                        <p className="truncate font-semibold">{data.next.plan?.name ?? data.next.title ?? "Training"}</p>
-                        <p className="text-xs text-muted">
-                          {fmtDate(data.next.date)} · {fmtRelativeDay(data.next.date)}
-                        </p>
-                      </div>
-                    </div>
-                    <ChevronRight className="h-5 w-5 text-subtle" />
-                  </Link>
-                ) : (
-                  <Link href="/kalender" className="block rounded-2xl border border-dashed border-line p-3.5 text-sm text-muted hover:text-fg">
-                    Nichts geplant – im Kalender Trainingstage festlegen →
-                  </Link>
-                )}
-              </>
-            )}
-          </div>
-        </Card>
-
-        {/* Ziele */}
-        <Card>
-          <CardHeader title="Deine Ziele" icon={<Target className="h-4 w-4" />} action={<Link href="/ziele" className="text-xs text-muted hover:text-fg">Alle</Link>} />
+          <CardHeader title="Deine Ziele" action={<Link href="/ziele" className="text-sm font-medium text-muted hover:text-fg">Alle</Link>} />
           <div className="space-y-4 p-5 pt-4">
-            {loading && !data ? (
-              <Skeleton className="h-32" />
-            ) : derived && derived.goals.length ? (
-              derived.goals.map(({ g, s }) => (
-                <div key={g.id}>
-                  <div className="mb-1.5 flex items-baseline justify-between gap-2 text-sm">
-                    <span className="truncate font-medium">{g.title}</span>
-                    <span className="shrink-0 text-xs tabular-nums text-muted">
-                      {s.current !== null ? fmtNum(s.current, 1) : "–"} / {fmtNum(Number(g.target_value), 1)} {s.unit}
-                    </span>
-                  </div>
-                  <ProgressBar value={s.progress} barClassName={s.reached ? "bg-emerald-400" : undefined} />
+            {derived.goals.map(({ g, s }) => (
+              <div key={g.id}>
+                <div className="mb-2 flex items-baseline justify-between gap-2">
+                  <span className="truncate font-medium">{g.title}</span>
+                  <span className="shrink-0 text-sm tabular-nums text-muted">
+                    {s.current !== null ? fmtNum(s.current, 1) : "–"} / {fmtNum(Number(g.target_value), 1)} {s.unit}
+                  </span>
                 </div>
-              ))
-            ) : (
-              <EmptyState icon={<Target className="h-5 w-5" />} title="Noch keine Ziele" text="Setze dir messbare Ziele und verfolge deinen Fortschritt." action={<Link href="/ziele" className="text-sm font-semibold text-accent">Ziel erstellen</Link>} className="py-6" />
-            )}
+                <ProgressBar value={s.progress} barClassName={s.reached ? "bg-emerald-400" : undefined} />
+              </div>
+            ))}
           </div>
         </Card>
-      </div>
-
-      {/* Fortschritt */}
-      <Card>
-        <CardHeader title="Trainingsvolumen" subtitle="Letzte 8 Wochen" icon={<Flame className="h-4 w-4" />} action={<Link href="/statistiken" className="text-xs text-muted hover:text-fg">Statistiken</Link>} />
-        <div className="p-5 pt-3">{derived ? <BarSeries data={derived.volume} unit="kg" valueLabel="Volumen" height={180} /> : <Skeleton className="h-44" />}</div>
-      </Card>
+      )}
 
       {data && data.recent.length > 0 && (
         <Card>
-          <CardHeader title="Neueste Rekorde" icon={<Trophy className="h-4 w-4" />} action={<Link href="/ziele?tab=rekorde" className="text-xs text-muted hover:text-fg">Alle</Link>} />
+          <CardHeader title="Neue Rekorde" action={<Link href="/ziele?tab=rekorde" className="text-sm font-medium text-muted hover:text-fg">Alle</Link>} />
           <ul className="divide-y divide-line/60 px-5 pb-3 pt-2">
             {data.recent.map((r) => (
-              <li key={r.id} className="flex items-center justify-between py-3 text-sm">
+              <li key={r.id} className="flex items-center justify-between py-3">
                 <div className="min-w-0">
                   <p className="truncate font-medium">{r.exercise?.name}</p>
-                  <p className="text-xs text-muted">
+                  <p className="text-sm text-muted">
                     {RECORD_TYPES[r.record_type as RecordType]} · {fmtRelativeDay(r.achieved_at)}
                   </p>
                 </div>

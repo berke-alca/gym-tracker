@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSyncExternalStore, type ReactNode } from "react";
-import { ClipboardList, Dumbbell, History, Home, LayoutGrid, Play } from "lucide-react";
+import { CalendarDays, ClipboardList, Dumbbell, Home, LayoutGrid, Play } from "lucide-react";
 import { cn, fmtClock } from "@/lib/utils";
 import { NAV_ACCOUNT, NAV_MAIN, NAV_PROGRESS, isActive, type NavItem } from "./nav-items";
 import { SyncIndicator } from "./sync-indicator";
@@ -70,10 +70,10 @@ function Sidebar({ pathname }: { pathname: string }) {
 
 const BOTTOM: { href: string; label: string; icon: typeof Home; match?: string[] }[] = [
   { href: "/", label: "Start", icon: Home },
-  { href: "/plaene", label: "Pläne", icon: ClipboardList, match: ["/plaene", "/uebungen"] },
+  { href: "/kalender", label: "Kalender", icon: CalendarDays },
   { href: "/training", label: "Training", icon: Dumbbell },
-  { href: "/verlauf", label: "Verlauf", icon: History, match: ["/verlauf", "/kalender"] },
-  { href: "/mehr", label: "Mehr", icon: LayoutGrid, match: ["/mehr", ...NAV_PROGRESS.map((n) => n.href), "/profil"] },
+  { href: "/plaene", label: "Pläne", icon: ClipboardList, match: ["/plaene", "/uebungen"] },
+  { href: "/mehr", label: "Mehr", icon: LayoutGrid, match: ["/mehr", "/verlauf", ...NAV_PROGRESS.map((n) => n.href), "/profil"] },
 ];
 
 function BottomNav({ pathname }: { pathname: string }) {
@@ -94,14 +94,14 @@ function BottomNav({ pathname }: { pathname: string }) {
                 >
                   <Icon className="h-6 w-6" />
                 </span>
-                <span className={cn("mt-1 text-[10px] font-medium", active ? "text-fg" : "text-subtle")}>{item.label}</span>
+                <span className={cn("mt-1 text-[11px] font-medium", active ? "text-fg" : "text-subtle")}>{item.label}</span>
               </Link>
             );
           }
           return (
             <Link key={item.href} href={item.href} className="flex flex-col items-center gap-1 py-1.5">
               <Icon className={cn("h-[22px] w-[22px] transition-colors", active ? "text-accent" : "text-subtle")} />
-              <span className={cn("text-[10px] font-medium", active ? "text-fg" : "text-subtle")}>{item.label}</span>
+              <span className={cn("text-[11px] font-medium", active ? "text-fg" : "text-subtle")}>{item.label}</span>
             </Link>
           );
         })}

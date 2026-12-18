@@ -36,6 +36,10 @@ export interface ActiveExercise {
   /** Sätze aus dem letzten Training dieser Übung (für die Anzeige). */
   lastSets: LastSet[];
   lastDate: string | null;
+  /** Persönliches Arbeitsgewicht ("Mein Gewicht") für diese Übung/Maschine. */
+  myWeight?: number | null;
+  /** Persönliche Notiz, z. B. Sitzhöhe oder Maschinennummer. */
+  machineNote?: string | null;
   sets: ActiveSet[];
 }
 
@@ -70,18 +74,40 @@ export interface PlanExerciseInput {
   targetReps: number | null;
   targetWeight: number | null;
   restSeconds: number;
+  myWeight?: number | null;
+  machineNote?: string | null;
+}
+
+export type MachineNoteMap = Record<string, { weight: number | null; note: string | null }>;
+
+/** Planübungen → Eingaben für ein neues Training (inkl. persönlicher Maschinen-Infos). */
+export function planInputs(
+  planExercises: { exercise_id: string; exercise: { name: string; primary_muscle: string }; target_sets: number; target_reps: number | null; target_weight: number | null; rest_seconds: number }[],
+  notes: MachineNoteMap = {},
+): PlanExerciseInput[] {
+  return planExercises.map((pe) => ({
+    exerciseId: pe.exercise_id,
+    name: pe.exercise.name,
+    primaryMuscle: pe.exercise.primary_muscle,
+    targetSets: pe.target_sets,
+    targetReps: pe.target_reps,
+    targetWeight: pe.target_weight,
+    restSeconds: pe.rest_seconds,
+    myWeight: notes[pe.exercise_id]?.weight ?? null,
+    machineNote: notes[pe.exercise_id]?.note ?? null,
+  }));
 }
 
 export type LastPerformanceMap = Record<string, { date: string; sets: LastSet[] }>;
 
-/** Startwerte eines Satzes: zuerst letztes Training, dann Planvorgabe. */
+/** Startwerte eines Satzes: zuerst letztes Training, dann "Mein Gewicht", dann Planvorgabe. */
 export function suggestedValues(
-  ex: Pick<ActiveExercise, "lastSets" | "targetReps" | "targetWeight">,
+  ex: Pick<ActiveExercise, "lastSets" | "targetReps" | "targetWeight" | "myWeight">,
   index: number,
 ): { weight: number | null; reps: number | null } {
   const last = ex.lastSets[index] ?? ex.lastSets[ex.lastSets.length - 1];
   if (last) return { weight: last.weight, reps: last.reps };
-  return { weight: ex.targetWeight ?? null, reps: ex.targetReps ?? null };
+  return { weight: ex.myWeight ?? ex.targetWeight ?? null, reps: ex.targetReps ?? null };
 }
 
 export function createExercise(input: PlanExerciseInput, last?: { date: string; sets: LastSet[] }): ActiveExercise {
@@ -98,6 +124,8 @@ export function createExercise(input: PlanExerciseInput, last?: { date: string; 
     notes: "",
     lastSets: last?.sets ?? [],
     lastDate: last?.date ?? null,
+    myWeight: input.myWeight ?? null,
+    machineNote: input.machineNote ?? null,
     sets: [],
   };
   const count = Math.max(base.targetSets, 1);
@@ -145,6 +173,7 @@ export type WorkoutAction =
   | { type: "moveExercise"; exId: string; dir: -1 | 1 }
   | { type: "setExerciseNotes"; exId: string; notes: string }
   | { type: "setNotes"; notes: string }
+  | { type: "setMachineInfo"; exerciseId: string; weight: number | null; note: string | null }
   | { type: "setName"; name: string }
   | { type: "setManual"; startedAt: number; durationSeconds: number }
   | { type: "pause"; now?: number }
@@ -238,6 +267,26 @@ export function workoutReducer(w: ActiveWorkout, a: WorkoutAction): ActiveWorkou
 
     case "setNotes":
       return { ...w, notes: a.notes };
+
+    case "setMachineInfo":
+      // Gilt für jede Instanz der Übung im Training. Ohne Vorwerte aus dem
+      // letzten Training übernehmen offene, noch leere Sätze das neue Gewicht.
+      return {
+        ...w,
+        exercises: w.exercises.map((e) =>
+          e.exerciseId !== a.exerciseId
+            ? e
+            : {
+                ...e,
+                myWeight: a.weight,
+                machineNote: a.note,
+                sets:
+                  e.lastSets.length === 0 && a.weight !== null
+                    ? e.sets.map((s) => (s.completed || s.weight !== null ? s : { ...s, weight: a.weight }))
+                    : e.sets,
+              },
+        ),
+      };
 
     case "setName":
       return { ...w, name: a.name };

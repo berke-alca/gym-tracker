@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Library, Plus, Search } from "lucide-react";
+import { ChevronRight, Library, Plus, Search } from "lucide-react";
+import { fmtNum } from "@/lib/utils";
 import * as api from "@/lib/api";
 import { useAsync } from "@/lib/hooks/use-async";
 import { PageHeader } from "@/components/ui/page-header";
@@ -10,20 +11,24 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
 import { EmptyState, ErrorState, PageLoader } from "@/components/ui/feedback";
-import { MuscleChip } from "@/components/exercises/muscle-chips";
 import { filterExercises } from "@/components/exercises/exercise-picker";
 import { EQUIPMENT_KEYS, MUSCLE_KEYS, equipmentLabel, muscleLabel } from "@/lib/constants";
 
 export default function ExercisesPage() {
-  const { data, error, loading, reload } = useAsync(api.listExercises, []);
+  const { data, error, loading, reload } = useAsync(async () => {
+    const [exercises, notes] = await Promise.all([api.listExercises(), api.listExerciseNotes()]);
+    return { exercises, notes };
+  }, []);
   const [q, setQ] = useState("");
   const [muscle, setMuscle] = useState("");
   const [equipment, setEquipment] = useState("");
-  const [scope, setScope] = useState<"alle" | "eigene">("alle");
+  const [scope, setScope] = useState<"alle" | "notiert" | "eigene">("alle");
 
   const filtered = useMemo(() => {
-    const list = filterExercises(data ?? [], q, muscle, equipment);
-    return scope === "eigene" ? list.filter((e) => e.user_id) : list;
+    const list = filterExercises(data?.exercises ?? [], q, muscle, equipment);
+    if (scope === "eigene") return list.filter((e) => e.user_id);
+    if (scope === "notiert") return list.filter((e) => data?.notes[e.id]);
+    return list;
   }, [data, q, muscle, equipment, scope]);
 
   // Gruppiert nach Hauptmuskel
@@ -36,8 +41,8 @@ export default function ExercisesPage() {
   return (
     <div>
       <PageHeader
-        title="Übungsbibliothek"
-        subtitle={data ? `${data.length} Übungen` : undefined}
+        title="Übungen & Maschinen"
+        subtitle="Tippe eine Übung an, um dein Gewicht zu notieren"
         action={
           <Link href="/uebungen/neu">
             <Button size="sm">
@@ -57,7 +62,11 @@ export default function ExercisesPage() {
           />
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Segmented value={scope} onChange={setScope} options={[{ value: "alle", label: "Alle" }, { value: "eigene", label: "Eigene" }]} />
+          <Segmented value={scope} onChange={setScope} options={[
+              { value: "alle", label: "Alle" },
+              { value: "notiert", label: "Mit Gewicht" },
+              { value: "eigene", label: "Eigene" },
+            ]} />
           <Select value={muscle} onChange={(e) => setMuscle(e.target.value)} className="h-10 w-auto min-w-40 text-sm">
             <option value="">Alle Muskeln</option>
             {MUSCLE_KEYS.map((m) => (
@@ -80,7 +89,13 @@ export default function ExercisesPage() {
       {error && <ErrorState message={error} onRetry={reload} />}
       {loading && !data && <PageLoader rows={5} />}
       {data && filtered.length === 0 && (
-        <EmptyState icon={<Library className="h-5 w-5" />} title="Keine Übungen gefunden" text={scope === "eigene" ? "Du hast noch keine eigenen Übungen angelegt." : "Passe Suche oder Filter an."} />
+        <EmptyState icon={<Library className="h-5 w-5" />} title="Keine Übungen gefunden" text={
+            scope === "eigene"
+              ? "Du hast noch keine eigenen Übungen angelegt."
+              : scope === "notiert"
+                ? "Öffne eine Übung und trage unter „Mein Gewicht“ ein, was du schaffst."
+                : "Passe Suche oder Filter an."
+          } />
       )}
 
       <div className="space-y-6">
@@ -89,23 +104,23 @@ export default function ExercisesPage() {
             <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-subtle">
               {muscleLabel(g.muscle)} <span className="text-subtle/70">· {g.items.length}</span>
             </h2>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {g.items.map((ex) => (
-                <Link key={ex.id} href={`/uebungen/${ex.id}`} className="rounded-2xl border border-line/70 bg-surface p-4 transition hover:border-line hover:bg-surface-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="font-semibold leading-tight">{ex.name}</p>
-                    {ex.user_id && <span className="shrink-0 rounded-full bg-sky-400/15 px-2 py-0.5 text-[10px] font-semibold text-sky-300">Eigene</span>}
-                  </div>
-                  <p className="mt-1 text-xs text-muted">{equipmentLabel(ex.equipment)}</p>
-                  {ex.secondary_muscles.length > 0 && (
-                    <div className="mt-2 flex flex-wrap gap-1">
-                      {ex.secondary_muscles.slice(0, 3).map((m) => (
-                        <MuscleChip key={m} muscle={m} />
-                      ))}
+            <div className="overflow-hidden rounded-[var(--radius-card)] border border-line/70 bg-surface">
+              {g.items.map((ex, idx) => {
+                const note = data?.notes[ex.id];
+                return (
+                  <Link key={ex.id} href={`/uebungen/${ex.id}`} className={`flex items-center gap-3 px-4 py-3.5 transition hover:bg-surface-2 ${idx > 0 ? "border-t border-line/60" : ""}`}>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-semibold">
+                        {ex.name}
+                        {ex.user_id && <span className="ml-2 rounded-full bg-sky-400/15 px-2 py-0.5 align-middle text-[10px] font-semibold text-sky-300">Eigene</span>}
+                      </p>
+                      <p className="truncate text-sm text-muted">{note?.note ?? equipmentLabel(ex.equipment)}</p>
                     </div>
-                  )}
-                </Link>
-              ))}
+                    {note?.weight != null && <span className="shrink-0 text-lg font-bold tabular-nums text-accent">{fmtNum(note.weight, 2)} kg</span>}
+                    <ChevronRight className="h-5 w-5 shrink-0 text-subtle" />
+                  </Link>
+                );
+              })}
             </div>
           </section>
         ))}

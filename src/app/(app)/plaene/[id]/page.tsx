@@ -13,7 +13,7 @@ import { MuscleChip } from "@/components/exercises/muscle-chips";
 import { useConfirm } from "@/components/ui/confirm";
 import { useToast } from "@/components/ui/toast";
 import { equipmentLabel, muscleLabel, planColor } from "@/lib/constants";
-import { cn, errorMessage, fmtDuration, fmtNum, fmtRelativeDay, fmtVolume } from "@/lib/utils";
+import { cn, errorMessage, fmtDuration, fmtNum, fmtRelativeDay } from "@/lib/utils";
 import { getSupabase } from "@/lib/supabase/client";
 
 async function loadPlan(id: string) {
@@ -167,7 +167,7 @@ export default function PlanDetailPage() {
             <Link key={s.id} href={`/verlauf/${s.id}`} className="flex items-center justify-between rounded-2xl bg-surface-2 p-3 text-sm hover:bg-surface-3">
               <span className="font-medium">{fmtRelativeDay(s.started_at)}</span>
               <span className="text-xs text-muted">
-                {fmtDuration(s.duration_seconds)} · {fmtVolume(Number(s.total_volume))}
+                {fmtDuration(s.duration_seconds)}
               </span>
             </Link>
           ))}

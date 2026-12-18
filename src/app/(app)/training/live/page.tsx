@@ -176,7 +176,7 @@ export default function LiveWorkoutPage() {
         </div>
       )}
 
-      <WorkoutEditor workout={workout} dispatch={dispatch} exercises={bundle?.exercises ?? []} online={online} defaultRest={bundle?.profile?.default_rest_seconds ?? 90} />
+      <WorkoutEditor workout={workout} dispatch={dispatch} exercises={bundle?.exercises ?? []} online={online} defaultRest={bundle?.profile?.default_rest_seconds ?? 90} machineNotes={bundle?.machineNotes} />
 
       <Button size="lg" className="w-full" onClick={() => setFinishOpen(true)}>
         Training beenden
