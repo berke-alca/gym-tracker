@@ -10,24 +10,26 @@ import { Field, Input, Textarea } from "@/components/ui/input";
 import { MusclePicker } from "@/components/exercises/muscle-chips";
 import { ExercisePicker } from "@/components/exercises/exercise-picker";
 import { PLAN_TEMPLATES } from "@/lib/plan-templates";
-import { cn, errorMessage, parseDecimal } from "@/lib/utils";
+import { cn, errorMessage } from "@/lib/utils";
+import { NumberInput } from "@/components/ui/number-input";
 
 interface Row extends api.PlanExerciseDraft {
   key: string;
   exercise: api.Exercise;
 }
 
-function NumberCell({ label, value, onChange, suffix, step = 1, decimal = false }: { label: string; value: number | null; onChange: (v: number | null) => void; suffix?: string; step?: number; decimal?: boolean }) {
+function NumberCell({ label, value, onChange, suffix, decimal = false, fallback = null, max = 1000 }: { label: string; value: number | null; onChange: (v: number | null) => void; suffix?: string; decimal?: boolean; fallback?: number | null; max?: number }) {
   return (
     <label className="block">
       <span className="mb-1 block text-[10px] font-medium uppercase tracking-wide text-subtle">{label}</span>
       <div className="relative">
-        <input
-          inputMode={decimal ? "decimal" : "numeric"}
-          step={step}
-          value={value ?? ""}
-          onChange={(e) => onChange(decimal ? parseDecimal(e.target.value) : e.target.value === "" ? null : Math.round(Number(e.target.value)) || 0)}
-          className="h-10 w-full rounded-xl border border-line bg-surface-2 px-3 text-center text-sm tabular-nums focus:border-accent/60 focus:outline-none"
+        <NumberInput
+          value={value}
+          decimal={decimal}
+          max={max}
+          emptyFallback={fallback}
+          onChange={onChange}
+          className="h-12 w-full rounded-xl border border-line bg-surface-2 px-3 text-center text-base tabular-nums focus:border-accent/60 focus:outline-none"
         />
         {suffix && <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-subtle">{suffix}</span>}
       </div>
@@ -218,10 +220,10 @@ export function PlanEditor({ initial, exercises: allExercises, defaultRest, onSa
                 </div>
               </div>
               <div className="mt-3 grid grid-cols-4 gap-2">
-                <NumberCell label="Sätze" value={r.target_sets} onChange={(v) => update(r.key, { target_sets: v ?? 1 })} />
-                <NumberCell label="Wdh." value={r.target_reps} onChange={(v) => update(r.key, { target_reps: v ?? 1 })} />
+                <NumberCell label="Sätze" value={r.target_sets} fallback={1} max={20} onChange={(v) => update(r.key, { target_sets: v ?? 1 })} />
+                <NumberCell label="Wdh." value={r.target_reps} fallback={1} max={100} onChange={(v) => update(r.key, { target_reps: v ?? 1 })} />
                 <NumberCell label="Gewicht" value={r.target_weight} decimal suffix="kg" onChange={(v) => update(r.key, { target_weight: v })} />
-                <NumberCell label="Pause" value={r.rest_seconds} suffix="s" step={15} onChange={(v) => update(r.key, { rest_seconds: v ?? 0 })} />
+                <NumberCell label="Pause" value={r.rest_seconds} suffix="s" fallback={0} max={900} onChange={(v) => update(r.key, { rest_seconds: v ?? 0 })} />
               </div>
               <input
                 value={r.notes ?? ""}

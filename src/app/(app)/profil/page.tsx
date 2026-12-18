@@ -10,6 +10,7 @@ import { useAsync } from "@/lib/hooks/use-async";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useSync } from "@/components/providers/sync-provider";
 import { SyncIndicator } from "@/components/layout/sync-indicator";
+import { PushToggle } from "@/components/pwa/push-toggle";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
@@ -112,6 +113,9 @@ export default function ProfilePage() {
         ))}
       </div>
 
+      <Card className="p-4">
+        <PushToggle />
+      </Card>
       <SyncIndicator />
       {error && <ErrorState message={error} onRetry={reload} />}
       {!data && !error && <PageLoader rows={3} />}

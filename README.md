@@ -57,6 +57,8 @@ Alle Tabellen, Funktionen, Policies und Storage-Buckets liegen als SQL-Migration
 5. `…_exercise_notes.sql` – „Mein Gewicht“ und Maschinen-Notiz pro Übung
 6. `…_strength_log.sql` – Kraft-Tagebuch: eigene Einträge pro Übung und Tag
 7. `…_weekly_schedule.sql` – feste Trainingstage pro Wochentag
+8. `…_more_exercises.sql` – 99 weitere Übungen (v. a. Beine/Po und Studio-Maschinen), insgesamt 166
+9. `…_rest_alarm_push.sql` – Push-Mitteilung „Pause vorbei“ (Push-Abos, Pausen-Wecker, pg_cron alle 5 s)
 
 **Für das Projekt „gym-tracker“ sind alle Migrationen bereits angewendet.**
 
@@ -69,6 +71,25 @@ Für ein neues Supabase-Projekt gibt es zwei Wege:
   npx supabase link --project-ref <dein-ref>
   npx supabase db push
   ```
+
+### Pausen-Mitteilung auf dem Sperrbildschirm (optional)
+
+Ein iPhone stoppt Web-Apps im Hintergrund – der Timer in der App kann also nicht selbst klingeln, wenn der Bildschirm aus ist. Deshalb schickt der Server am Pausenende eine Push-Mitteilung:
+
+1. Die App speichert beim Pausenstart einen Wecker (`set_rest_alarm`).
+2. `pg_cron` prüft alle 5 Sekunden und ruft nur bei fälligen Weckern die Edge Function `supabase/functions/rest-alarm` auf.
+3. Die Function verschickt die Web-Push-Nachricht (VAPID).
+
+Für ein neues Projekt: Edge Function deployen (`npx supabase functions deploy rest-alarm --no-verify-jwt`), VAPID-Schlüssel erzeugen (`npx web-push generate-vapid-keys`) und im SQL-Editor in den Vault legen:
+
+```sql
+select vault.create_secret('<public key>', 'vapid_public');
+select vault.create_secret('<private key>', 'vapid_private');
+select vault.create_secret('<zufälliges Token>', 'rest_alarm_token');
+select vault.create_secret('https://<ref>.supabase.co', 'project_url');
+```
+
+Den öffentlichen Schlüssel als `NEXT_PUBLIC_VAPID_PUBLIC_KEY` in Vercel eintragen (ohne Eintrag wird der Schlüssel des Projekts „gym-tracker“ verwendet). Auf dem iPhone funktioniert Push nur, wenn IronLog über *Teilen → Zum Home-Bildschirm* installiert ist (iOS 16.4+); eingeschaltet wird es im Pausentimer oder unter *Profil*.
 
 ### Auth-Einstellungen (wichtig)
 
